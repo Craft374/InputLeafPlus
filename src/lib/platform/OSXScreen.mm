@@ -45,6 +45,7 @@
 #include <IOKit/hid/IOHIDKeys.h>
 #include <IOKit/hid/IOHIDManager.h>
 #include <AppKit/NSEvent.h>
+#include <AppKit/NSPasteboard.h>
 
 #include <deque>
 #include <limits>
@@ -459,7 +460,12 @@ const EventTarget* OSXScreen::get_event_target() const
 bool
 OSXScreen::getClipboard(ClipboardID, IClipboard* dst) const
 {
-	Clipboard::copy(dst, &m_pasteboard);
+	const long count = [[NSPasteboard generalPasteboard] changeCount];
+	if (count != m_pasteboardCacheCount) {
+		Clipboard::copy(&m_pasteboardCache, &m_pasteboard);
+		m_pasteboardCacheCount = count;
+	}
+	Clipboard::copy(dst, &m_pasteboardCache);
 	return true;
 }
 

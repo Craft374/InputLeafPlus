@@ -24,6 +24,7 @@
 #include "platform/OSXClipboardTextConverter.h"
 #include "platform/OSXClipboardBMPConverter.h"
 #include "platform/OSXClipboardHTMLConverter.h"
+#include "platform/OSXClipboardImageConverter.h"
 #include "base/Log.h"
 #include "arch/XArch.h"
 
@@ -35,6 +36,9 @@ OSXClipboard::OSXClipboard() :
 {
     m_converters.push_back(new OSXClipboardHTMLConverter);
     m_converters.push_back(new OSXClipboardBMPConverter);
+    // Mac apps paste TIFF/PNG, not BMP; TIFF is written since it encodes fast
+    m_converters.push_back(new OSXClipboardImageConverter(CFSTR("public.tiff"), true));
+    m_converters.push_back(new OSXClipboardImageConverter(CFSTR("public.png"), false));
     m_converters.push_back(new OSXClipboardUTF8Converter);
     m_converters.push_back(new OSXClipboardUTF16Converter);
     m_converters.push_back(new OSXClipboardTextConverter);
@@ -115,6 +119,9 @@ void OSXClipboard::add(EFormat format, const std::string& data)
         // skip converters for other formats
         if (converter->getFormat() == format) {
             std::string osXData = converter->fromIClipboard(data);
+            if (osXData.empty()) {
+                continue;
+            }
             CFStringRef flavorType = converter->getOSXFormat();
             CFDataRef dataRef = CFDataCreate(kCFAllocatorDefault, (std::uint8_t *)osXData.data(),
                                              osXData.size());

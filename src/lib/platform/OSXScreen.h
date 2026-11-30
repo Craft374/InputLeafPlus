@@ -19,6 +19,7 @@
 #pragma once
 
 #include "platform/OSXClipboard.h"
+#include "inputleap/Clipboard.h"
 #include "inputleap/PlatformScreen.h"
 #include "inputleap/DragInformation.h"
 #include "base/EventTypes.h"
@@ -304,6 +305,9 @@ private:
 
     // clipboards
     OSXClipboard m_pasteboard;
+    // last read of m_pasteboard: images are decoded once, not on every screen switch
+    mutable Clipboard m_pasteboardCache;
+    mutable long m_pasteboardCacheCount = -1;
     std::uint32_t m_sequenceNumber;
 
     // screen saver stuff
