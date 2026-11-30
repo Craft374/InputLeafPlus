@@ -458,8 +458,12 @@ const EventTarget* OSXScreen::get_event_target() const
 }
 
 bool
-OSXScreen::getClipboard(ClipboardID, IClipboard* dst) const
+OSXScreen::getClipboard(ClipboardID id, IClipboard* dst) const
 {
+	// macOS has no X11-style selection; mirroring the clipboard there sent every copy twice
+	if (id == kClipboardSelection) {
+		return false;
+	}
 	const long count = [[NSPasteboard generalPasteboard] changeCount];
 	if (count != m_pasteboardCacheCount) {
 		Clipboard::copy(&m_pasteboardCache, &m_pasteboard);
@@ -1164,7 +1168,6 @@ OSXScreen::checkClipboards()
 	if (m_pasteboard.synchronize()) {
 		LOG_DEBUG("clipboard changed");
         sendClipboardEvent(EventType::CLIPBOARD_GRABBED, kClipboardClipboard);
-        sendClipboardEvent(EventType::CLIPBOARD_GRABBED, kClipboardSelection);
 	}
 }
 

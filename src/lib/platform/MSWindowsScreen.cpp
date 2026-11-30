@@ -418,7 +418,6 @@ MSWindowsScreen::checkClipboards()
         LOG_DEBUG("clipboard changed: lost ownership and no notification received");
         m_ownClipboard = false;
         sendClipboardEvent(EventType::CLIPBOARD_GRABBED, kClipboardClipboard);
-        sendClipboardEvent(EventType::CLIPBOARD_GRABBED, kClipboardSelection);
     }
 }
 
@@ -501,8 +500,12 @@ const EventTarget* MSWindowsScreen::get_event_target() const
 }
 
 bool
-MSWindowsScreen::getClipboard(ClipboardID, IClipboard* dst) const
+MSWindowsScreen::getClipboard(ClipboardID id, IClipboard* dst) const
 {
+    // Windows has no X11-style selection; mirroring the clipboard there sent every copy twice
+    if (id == kClipboardSelection) {
+        return false;
+    }
     MSWindowsClipboard src(m_window);
     return Clipboard::copy(dst, &src);
 }
@@ -1461,7 +1464,6 @@ MSWindowsScreen::onClipboardChange()
             LOG_DEBUG("clipboard changed: lost ownership");
             m_ownClipboard = false;
             sendClipboardEvent(EventType::CLIPBOARD_GRABBED, kClipboardClipboard);
-            sendClipboardEvent(EventType::CLIPBOARD_GRABBED, kClipboardSelection);
         }
     }
     else if (!m_ownClipboard) {
