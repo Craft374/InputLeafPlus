@@ -634,6 +634,10 @@ void MainWindow::quitApplication()
         ? state != SERVICE_STOPPED
         : queryError != ERROR_SERVICE_DOES_NOT_EXIST;
     if (serviceNeedsStop) {
+        // the waits below block this thread for seconds; a hidden window can't turn "Not Responding"
+        const bool wasVisible = isVisible();
+        hide();
+        m_pTrayIcon->hide();
         const bool shutdownSent = m_IpcClient.sendShutdown();
         DWORD stopError = ERROR_SUCCESS;
         const bool stopRequested = stopWindowsServiceDirectly(stopError);
@@ -647,6 +651,10 @@ void MainWindow::quitApplication()
         }
         if (!stopped) {
             m_ShuttingDown = false;
+            m_pTrayIcon->show();
+            if (wasVisible) {
+                showNormal();
+            }
             QMessageBox::critical(
                 this, tr("InputLeafPlus"),
                 tr("The InputLeafPlus service could not be stopped. "

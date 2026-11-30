@@ -82,6 +82,11 @@ MSWindowsWatchdog::stop()
     m_thread->wait(5);
     delete m_thread;
 
+    // output_loop blocks in ReadFile until every write end is closed; ours is the last one left
+    if (m_stdOutWrite != nullptr) {
+        CloseHandle(m_stdOutWrite);
+        m_stdOutWrite = nullptr;
+    }
     m_outputThread->wait(5);
     delete m_outputThread;
 }
