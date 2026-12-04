@@ -44,11 +44,13 @@ class SettingsDialog : public QDialog
         void accept() override;
         void reject() override;
         void changeEvent(QEvent* event) override;
+        bool eventFilter(QObject* watched, QEvent* event) override;
 
     private:
         void languageChanged(int index);
         void logToFileChanged(bool checked);
         void browseLogClicked();
+        void showPage(QWidget* page);
 
         std::unique_ptr<Ui::SettingsDialog> ui_;
         AppConfig& app_config_;

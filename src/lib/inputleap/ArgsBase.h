@@ -35,6 +35,7 @@ public:
     std::string m_exename;
     const char* m_logFilter;
     const char* m_logFile;
+    std::string m_logCategories; // --log-categories, e.g. "keyboard,mouse"
     const char* m_display;
     std::string m_name;
     bool m_disableTray;

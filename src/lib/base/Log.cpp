@@ -25,6 +25,7 @@
 #include <cstdio>
 #include <cstring>
 #include <iostream>
+#include <string>
 #include <ctime>
 #include <vector>
 
@@ -54,6 +55,86 @@ static const int        g_defaultMaxPriority = kDEBUG;
 #else
 static const int        g_defaultMaxPriority = kINFO;
 #endif
+
+// Log categories by source file basename: first entry whose name is contained
+// in the basename wins (so specific names come before generic ones).
+// `basic` categories get DEBUG..DEBUG1 lines, `detail` categories also DEBUG2.
+// Files mixing many areas keep DEBUG2 (per-motion spam) for mouse only.
+namespace {
+constexpr unsigned kKey = Log::kKeyboard, kMouse = Log::kMouse, kClip = Log::kClipboard,
+                   kNet = Log::kNetwork, kScr = Log::kScreen;
+struct CategoryRule { const char* name; unsigned basic; unsigned detail; };
+const CategoryRule g_categoryRules[] = {
+    { "Ipc",                            0, 0 },
+    { "Clipboard",                      kClip, kClip },
+    { "StreamChunker",                  kClip, kClip },
+    { "ClientConnectionLoggingWrapper", kKey | kMouse | kClip | kScr, kMouse | kClip },
+    { "KeyState",                       kKey, kKey },
+    { "KeyMap",                         kKey, kKey },
+    { "KeyResource",                    kKey, kKey },
+    { "MediaKey",                       kKey, kKey },
+    { "Hook",                           kKey, kKey },
+    { "InputFilter",                    kKey, kKey },
+    { "ScreenSaver",                    kScr, kScr },
+    { "Desks",                          kMouse | kScr, kMouse },
+    { "Screen",                         kKey | kMouse | kClip | kScr, kMouse },
+    { "PrimaryClient",                  kClip | kScr, kClip | kScr },
+    { "ServerProxy",                    kKey | kMouse | kClip | kNet | kScr, kMouse },
+    { "Server.",                        kKey | kMouse | kClip | kScr, kMouse },
+    { "ClientProxy",                    kNet, 0 },
+    { "Client.",                        kNet, kNet },
+    { "Listener",                       kNet, kNet },
+    { "Socket",                         kNet, kNet },
+    { "Stream",                         kNet, kNet },
+    { "ProtocolUtil",                   kNet, kNet },
+    { "NetworkAddress",                 kNet, kNet },
+};
+} // namespace
+
+unsigned
+Log::parseCategories(const char* list)
+{
+    static const char* const names[] = { "keyboard", "mouse", "clipboard", "network", "screen" };
+    unsigned mask = 0;
+    std::string rest = list != nullptr ? list : "";
+    size_t start = 0;
+    while (start <= rest.size()) {
+        size_t end = rest.find(',', start);
+        if (end == std::string::npos) {
+            end = rest.size();
+        }
+        std::string name = rest.substr(start, end - start);
+        name.erase(0, name.find_first_not_of(' '));
+        name.erase(name.find_last_not_of(' ') + 1);
+        for (unsigned i = 0; i < sizeof(names) / sizeof(names[0]); ++i) {
+            if (name == names[i]) {
+                mask |= 1u << i;
+            }
+        }
+        start = end + 1;
+    }
+    return mask;
+}
+
+unsigned
+Log::categoriesForFile(const char* file, int priority)
+{
+    if (file == nullptr || priority > kDEBUG2) {
+        return 0;
+    }
+    const char* base = file;
+    for (const char* p = file; *p != '\0'; ++p) {
+        if (*p == '/' || *p == '\\') {
+            base = p + 1;
+        }
+    }
+    for (const auto& rule : g_categoryRules) {
+        if (std::strstr(base, rule.name) != nullptr) {
+            return priority == kDEBUG2 ? rule.detail : rule.basic;
+        }
+    }
+    return 0;
+}
 
 //
 // Log
@@ -113,9 +194,12 @@ Log::getFilterName(int level) const
 void
 Log::print(ELevel priority, const char* file, int line, const char* fmt, ...)
 {
-    // done if below priority threshold
+    // done if below priority threshold, unless its source file is in an enabled category
     if (priority > getFilter()) {
-        return;
+        unsigned categories = m_categories;
+        if (categories == 0 || (categoriesForFile(file, priority) & categories) == 0) {
+            return;
+        }
     }
 
     std::vector<char> buffer(2048);

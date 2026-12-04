@@ -16,6 +16,7 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <algorithm>
 #include <atomic>
 #include <iostream>
 #include <thread>
@@ -57,14 +58,14 @@
 
 namespace {
 
-static const QString allFilesFilter(QObject::tr("All files (*.*)"));
+static const QString allFilesFilter(QObject::tr("모든 파일 (*.*)"));
 #if defined(Q_OS_WIN)
 static const char APP_CONFIG_NAME[] = "input-leap.sgc";
-static const QString APP_CONFIG_FILTER(QObject::tr("InputLeafPlus Configurations (*.sgc)"));
+static const QString APP_CONFIG_FILTER(QObject::tr("InputLeafPlus 설정 (*.sgc)"));
 static const char bonjourDownloadUrl[] = "https://support.apple.com/kb/DL999";
 #else
 static const char APP_CONFIG_NAME[] = "input-leap.conf";
-static const QString APP_CONFIG_FILTER(QObject::tr("InputLeafPlus Configurations (*.conf)"));
+static const QString APP_CONFIG_FILTER(QObject::tr("InputLeafPlus 설정 (*.conf)"));
 #endif
 static const QString APP_CONFIG_OPEN_FILTER(APP_CONFIG_FILTER + ";;" + allFilesFilter);
 static const QString APP_CONFIG_SAVE_FILTER(APP_CONFIG_FILTER);
@@ -421,6 +422,17 @@ MainWindow::MainWindow(QSettings& settings, AppConfig& appConfig) :
 
     ui_->m_pLabelScreenName->setText(getScreenName());
     ui_->m_pLabelIpAddresses->setText(getIPAddresses());
+    updateStatusTitle();
+    connect(ui_->m_pButtonCopyIp, &QPushButton::clicked, this, [this]() {
+        // the label is HTML with the likely address in bold; copy just that one address
+        const QString text = ui_->m_pLabelIpAddresses->text();
+        const int bold = text.indexOf(QLatin1String("<b>"));
+        const QString ip = bold >= 0 ? text.mid(bold + 3).section(QLatin1String("</b>"), 0, 0)
+                                     : text.section(QLatin1String(", "), 0, 0);
+        QGuiApplication::clipboard()->setText(ip);
+        ui_->m_pButtonCopyIp->setText(tr("복사됨"));
+        QTimer::singleShot(1500, ui_->m_pButtonCopyIp, [this]() { ui_->m_pButtonCopyIp->setText(tr("복사")); });
+    });
 
 #if defined(Q_OS_WIN)
     if (appConfig.processMode() == Service && !ensureWindowsServiceRunning()) {
@@ -542,10 +554,10 @@ void MainWindow::retranslateMenuBar()
 {
 #ifndef Q_OS_DARWIN
     main_menu_->setTitle(tr("&InputLeafPlus"));
-    m_pMenuHelp->setTitle(tr("&Help"));
+    m_pMenuHelp->setTitle(tr("도움말"));
 #else
-    m_pMenuHelp->setTitle(tr("&File"));
-    main_menu_->setTitle(tr("&Window"));
+    m_pMenuHelp->setTitle(tr("파일"));
+    main_menu_->setTitle(tr("윈도우"));
 #endif
 
 }
@@ -657,8 +669,7 @@ void MainWindow::quitApplication()
             }
             QMessageBox::critical(
                 this, tr("InputLeafPlus"),
-                tr("The InputLeafPlus service could not be stopped. "
-                   "The application will remain open so you can try again."));
+                tr("InputLeafPlus 서비스를 멈추지 못했습니다. 앱을 닫지 않고 둘 테니 다시 시도해 주세요."));
             return;
         }
     }
@@ -792,6 +803,33 @@ void MainWindow::checkConnected(const QString& line)
         updatePhoneScreen(getScreenName());
     }
 
+    // The role swap needs the other PC's address; take it from the live connection so nobody types it.
+    // Server: the core logs every accepted socket (loopback/own addresses = the local tablet bridge).
+    // shortcut: with several remote clients the last one to connect wins; fine for the two-PC swap.
+    static const QRegularExpression accepted(QStringLiteral(R"(accepted client connection from (\S+))"));
+    const QRegularExpressionMatch acceptedMatch = accepted.match(line);
+    if (acceptedMatch.hasMatch()) {
+        const QString ip = peerlink::ipv4String(QHostAddress(acceptedMatch.captured(1)));   // also "::ffff:a.b.c.d"
+        const QHostAddress v4(ip);
+        if (!ip.isEmpty() && !v4.isLoopback() && !QNetworkInterface::allAddresses().contains(v4)) {
+            m_LivePeerAddress = ip;
+        }
+    }
+    if (app_role() == AppRole::Server && line.contains(QLatin1String("\" has connected"))) {
+        ++m_ConnectedClients;
+        updateStatusTitle();
+    } else if (app_role() == AppRole::Server && line.contains(QLatin1String("\" has disconnected"))) {
+        m_ConnectedClients = std::max(0, m_ConnectedClients - 1);
+        updateStatusTitle();
+    } else if (app_role() == AppRole::Client && line.contains(QLatin1String("disconnected from server")) &&
+               connection_state() == AppConnectionState::CONNECTED) {
+        // the client keeps retrying; only the headline changes so 중지 keeps working
+        m_LivePeerAddress.clear();
+        m_ClientLostServer = true;
+        updateStatusTitle();
+        setStatus(tr("서버와 연결이 끊겼습니다. 다시 연결하는 중입니다..."));
+    }
+
     // TODO: implement ipc connection state messages to replace this hack.
     if (connection_state() == AppConnectionState::CONNECTING && app_role() == AppRole::Client &&
         line.contains("failed to connect to server"))
@@ -807,14 +845,22 @@ void MainWindow::checkConnected(const QString& line)
         line.contains("connected to server") ||
         line.contains("server status: active"))
     {
+        if (app_role() == AppRole::Client && line.contains("connected to server")) {
+            // the address this client was launched with (clientArgs) is the server's
+            m_LivePeerAddress = ui_->m_pCheckBoxAutoConfig->isChecked() ? ui_->m_pComboServerList->currentText()
+                                                                         : hostname();
+            if (m_ClientLostServer) {   // reconnected: set_connection_state() won't refresh an unchanged state
+                m_ClientLostServer = false;
+                setStatus(tr("서버에 연결되어 있습니다."));
+            }
+        }
         set_connection_state(AppConnectionState::CONNECTED);
+        updateStatusTitle();
 
         if (!appConfig().startedBefore() && isVisible()) {
                 QMessageBox::information(
                     this, "InputLeafPlus",
-                    tr("InputLeafPlus is now connected. You can close the "
-                    "config window and InputLeafPlus will remain connected in "
-                    "the background."));
+                    tr("연결되었습니다. 이 창을 닫아도 InputLeafPlus는 백그라운드에서 계속 연결을 유지합니다."));
 
             appConfig().setStartedBefore(true);
             appConfig().saveSettings();
@@ -845,12 +891,15 @@ void MainWindow::start_cmd_app()
         set_connection_state(AppConnectionState::DISCONNECTED);
         QMessageBox::warning(
             this, tr("InputLeafPlus"),
-            tr("The InputLeafPlus service could not be started."));
+            tr("InputLeafPlus 서비스를 시작하지 못했습니다."));
         return;
     }
 #endif
 
     appendLogDebug("starting process");
+    m_LivePeerAddress.clear();
+    m_ConnectedClients = 0;
+    m_ClientLostServer = false;
     m_ExpectedRunningState = kStarted;
     set_connection_state(AppConnectionState::CONNECTING);
 
@@ -858,7 +907,9 @@ void MainWindow::start_cmd_app()
     QStringList args;
 
     args << "-f" << "--no-tray" << "--debug" << appConfig().logLevelText();
-
+    if (!appConfig().logCategories().isEmpty()) {
+        args << "--log-categories" << appConfig().logCategories();
+    }
 
     args << "--name" << getScreenName();
 
@@ -953,7 +1004,7 @@ void MainWindow::start_cmd_app()
         connect(cmd_app_process_, &QProcess::errorOccurred, this, [this, app](QProcess::ProcessError error) {
             if (error == QProcess::FailedToStart) {
                 show();
-                QMessageBox::warning(this, tr("Program can not be started"), QString(tr("The executable<br><br>%1<br><br>could not be successfully started, although it does exist. Please check if you have sufficient permissions to run this program.").arg(app)));
+                QMessageBox::warning(this, tr("프로그램을 시작할 수 없음"), QString(tr("실행 파일<br><br>%1<br><br>이(가) 있지만 시작하지 못했습니다. 이 프로그램을 실행할 권한이 있는지 확인하세요.").arg(app)));
             }
         });
         cmd_app_process_->start(app, args);
@@ -979,8 +1030,8 @@ bool MainWindow::clientArgs(QStringList& args, QString& app)
     if (!QFile::exists(app))
     {
         show();
-        QMessageBox::warning(this, tr("InputLeafPlus client not found"),
-                             tr("The executable for the InputLeafPlus client does not exist."));
+        QMessageBox::warning(this, tr("클라이언트 프로그램 없음"),
+                             tr("InputLeafPlus 클라이언트 실행 파일이 없습니다. 앱을 다시 설치해 주세요."));
         return false;
     }
 
@@ -1004,14 +1055,14 @@ bool MainWindow::clientArgs(QStringList& args, QString& app)
             return true;
         }
         // nothing announced yet: the first server found restarts the client (comboServerList_currentIndexChanged)
-        appendLogInfo(tr("서버를 검색하는 중입니다. 오래 걸리면 'Auto config'를 끄고 서버 IP를 직접 입력하세요."));
-        QTimer::singleShot(0, this, [this]() { setStatus(tr("서버를 검색하는 중...")); });
+        appendLogInfo(tr("서버를 찾는 중입니다. 오래 걸리면 '서버 자동 찾기'를 끄고 서버 IP를 직접 입력하세요."));
+        QTimer::singleShot(0, this, [this]() { setStatus(tr("서버를 찾는 중...")); });
         return false;
     } else if (ui_->m_pLineEditHostname->text().isEmpty()) {
         show();
         if (!m_SuppressEmptyServerWarning) {
-            QMessageBox::warning(this, tr("Hostname is empty"),
-                             tr("Please fill in a hostname for the InputLeafPlus client to connect to."));
+            QMessageBox::warning(this, tr("서버 IP가 비어 있음"),
+                             tr("연결할 서버 PC의 IP 주소를 입력하세요."));
         }
         return false;
     }
@@ -1031,8 +1082,8 @@ QString MainWindow::configFilename()
         m_pTempConfigFile = new QTemporaryFile();
         if (!m_pTempConfigFile->open())
         {
-            QMessageBox::critical(this, tr("Cannot write configuration file"),
-                                  tr("The temporary configuration file required to start InputLeafPlus can not be written."));
+            QMessageBox::critical(this, tr("설정 파일을 쓸 수 없음"),
+                                  tr("InputLeafPlus를 시작하는 데 필요한 임시 설정 파일을 쓰지 못했습니다."));
             return "";
         }
 
@@ -1045,9 +1096,8 @@ QString MainWindow::configFilename()
     {
         if (!QFile::exists(ui_->m_pLineEditConfigFile->text()))
         {
-            if (QMessageBox::warning(this, tr("Configuration filename invalid"),
-                tr("You have not filled in a valid configuration file for the InputLeafPlus server. "
-                        "Do you want to browse for the configuration file now?"), QMessageBox::Yes | QMessageBox::No) != QMessageBox::Yes
+            if (QMessageBox::warning(this, tr("설정 파일이 올바르지 않음"),
+                tr("서버 설정 파일이 없거나 올바르지 않습니다. 지금 설정 파일을 찾아보시겠습니까?"), QMessageBox::Yes | QMessageBox::No) != QMessageBox::Yes
                     || !on_m_pButtonBrowseConfigFile_clicked())
                 return "";
         }
@@ -1086,8 +1136,8 @@ bool MainWindow::serverArgs(QStringList& args, QString& app)
 
     if (!QFile::exists(app))
     {
-        QMessageBox::warning(this, tr("InputLeafPlus server not found"),
-                             tr("The executable for the InputLeafPlus server does not exist."));
+        QMessageBox::warning(this, tr("서버 프로그램 없음"),
+                             tr("InputLeafPlus 서버 실행 파일이 없습니다. 앱을 다시 설치해 주세요."));
         return false;
     }
 
@@ -1216,14 +1266,14 @@ void MainWindow::set_connection_state(AppConnectionState state)
     {
         disconnect(ui_->m_pButtonToggleStart, &QPushButton::clicked, ui_->m_pActionStartCmdApp, &QAction::trigger);
         connect(ui_->m_pButtonToggleStart, &QPushButton::clicked, ui_->m_pActionStopCmdApp, &QAction::trigger);
-        ui_->m_pButtonToggleStart->setText(tr("&Stop"));
+        ui_->m_pButtonToggleStart->setText(tr("중지"));
         ui_->m_pButtonReload->setEnabled(true);
     }
     else if (state == AppConnectionState::DISCONNECTED)
     {
         disconnect(ui_->m_pButtonToggleStart, &QPushButton::clicked, ui_->m_pActionStopCmdApp, &QAction::trigger);
         connect(ui_->m_pButtonToggleStart, &QPushButton::clicked, ui_->m_pActionStartCmdApp, &QAction::trigger);
-        ui_->m_pButtonToggleStart->setText(tr("&Start"));
+        ui_->m_pButtonToggleStart->setText(tr("시작"));
         ui_->m_pButtonReload->setEnabled(false);
         updatePhoneScreen(getScreenName());     // no server = the cursor is on this PC again
     }
@@ -1239,13 +1289,14 @@ void MainWindow::set_connection_state(AppConnectionState state)
     switch (state)
     {
     case AppConnectionState::CONNECTED:
-        setStatus(tr("InputLeafPlus is running."));
+        setStatus(app_role() == AppRole::Server ? tr("서버가 켜져 있습니다. 다른 PC에서 이 PC의 IP 주소로 연결하세요.")
+                                                : tr("서버에 연결되어 있습니다."));
         break;
     case AppConnectionState::CONNECTING:
-        setStatus(tr("InputLeafPlus is starting."));
+        setStatus(tr("시작하는 중입니다..."));
         break;
     case AppConnectionState::DISCONNECTED:
-        setStatus(tr("InputLeafPlus is not running."));
+        setStatus(tr("꺼져 있습니다. '시작'을 누르세요."));
         break;
     case AppConnectionState::TRANSFERRING:
         break;
@@ -1256,7 +1307,27 @@ void MainWindow::set_connection_state(AppConnectionState state)
     set_icon(state);
 
     connection_state_ = state;
+    updateStatusTitle();
     updateTabBridge();
+}
+
+// The big headline: a server that merely started is still waiting for a client.
+void MainWindow::updateStatusTitle()
+{
+    const bool connected = connection_state_ == AppConnectionState::TRANSFERRING ||
+        (connection_state_ == AppConnectionState::CONNECTED &&
+         (app_role() == AppRole::Client ? !m_ClientLostServer : m_ConnectedClients > 0));
+    QString title = tr("꺼짐");
+    if (connected) {
+        title = tr("연결됨");
+    } else if (connection_state_ != AppConnectionState::DISCONNECTED) {
+        title = tr("연결 대기 중");
+    }
+    ui_->pageTitle->setText(title);
+    // the colored icons: the macOS menu bar masks are black and vanish in dark mode
+    const auto shown = connected ? AppConnectionState::CONNECTED : AppConnectionState::DISCONNECTED;
+    ui_->m_pStatusIcon->setPixmap(QIcon(QString::fromLatin1(icon_file_for_connection_state(shown)).remove(QStringLiteral("-mask")))
+                                      .pixmap(40, 40));
 }
 
 void MainWindow::setVisible(bool visible)
@@ -1304,7 +1375,7 @@ QString MainWindow::getIPAddresses()
     }
 
     if (result == "") {
-        return tr("Unknown");
+        return tr("알 수 없음");
     }
 
     // remove trailing comma.
@@ -1410,7 +1481,7 @@ void MainWindow::on_m_pGroupServer_toggled(bool on)
 
 bool MainWindow::on_m_pButtonBrowseConfigFile_clicked()
 {
-    QString fileName = QFileDialog::getOpenFileName(this, tr("Browse for an InputLeafPlus config file"), QString(), APP_CONFIG_OPEN_FILTER);
+    QString fileName = QFileDialog::getOpenFileName(this, tr("InputLeafPlus 설정 파일 선택"), QString(), APP_CONFIG_OPEN_FILTER);
 
     if (!fileName.isEmpty())
     {
@@ -1423,11 +1494,11 @@ bool MainWindow::on_m_pButtonBrowseConfigFile_clicked()
 
 bool MainWindow::on_m_pActionSave_triggered()
 {
-    QString fileName = QFileDialog::getSaveFileName(this, tr("Save configuration as..."), QString(), APP_CONFIG_SAVE_FILTER);
+    QString fileName = QFileDialog::getSaveFileName(this, tr("설정을 파일로 저장"), QString(), APP_CONFIG_SAVE_FILTER);
 
     if (!fileName.isEmpty() && !serverConfig().save(fileName))
     {
-        QMessageBox::warning(this, tr("Save failed"), tr("Could not save configuration to file."));
+        QMessageBox::warning(this, tr("저장 실패"), tr("설정을 파일에 저장하지 못했습니다."));
         return true;
     }
 
@@ -1558,8 +1629,9 @@ QString MainWindow::swapBlocker() const
     return QString();
 }
 
-// Replaces the server layout with the one received from the server. Rolls back when this PC is not in it.
-bool MainWindow::adoptLayout(const QVariantMap& layout, QString* why)
+// Replaces the server layout with the one received from the server (named oldServer). Rolls back
+// when this PC is not in it.
+bool MainWindow::adoptLayout(const QVariantMap& layout, const QString& oldServer, QString* why)
 {
     if (layout.isEmpty()) {
         *why = tr("서버의 화면 구성을 받지 못했습니다.");
@@ -1574,6 +1646,9 @@ bool MainWindow::adoptLayout(const QVariantMap& layout, QString* why)
         *why = tr("받은 화면 구성에 이 PC('%1')가 없습니다.").arg(getScreenName());
         return false;
     }
+    // modifier keys follow the physical keyboard: the old server's PC now receives what the old
+    // client got (e.g. Windows Alt sends Command), and this PC as server needs none
+    serverConfig().swapModifiers(getScreenName(), oldServer);
     return true;
 }
 
@@ -1597,9 +1672,11 @@ void MainWindow::beginSwap()
     const QString title = tr("역할 교환");
     QString why = swapBlocker();
     const bool iAmServer = app_role() == AppRole::Server;
-    // the freshly announced address first (a remembered one goes stale when the wifi changes)
+    // the live connection first, then the freshly announced address (a remembered one goes stale
+    // when the wifi changes)
     QStringList hosts;
-    for (const QString& candidate : {m_PeerIpHint, appConfig().peerAddress(), iAmServer ? QString() : hostname()}) {
+    for (const QString& candidate : {m_LivePeerAddress, m_PeerIpHint, appConfig().peerAddress(),
+                                     iAmServer ? QString() : hostname()}) {
         const QString host = cleanHost(candidate);
         if (!host.isEmpty() && !hosts.contains(host)) {
             hosts << host;
@@ -1610,7 +1687,7 @@ void MainWindow::beginSwap()
     } else if (why.isEmpty() && !peerlink::isValidPairingCode(appConfig().peerPairingCode())) {
         why = tr("설정 창에서 페어링 코드(8자 이상)를 먼저 입력해 주세요.");
     } else if (why.isEmpty() && hosts.isEmpty()) {
-        why = tr("설정 창에서 상대 PC 주소를 먼저 입력해 주세요.");
+        why = tr("상대 PC를 아직 찾지 못했습니다. 두 PC를 먼저 서버/클라이언트로 연결하면 상대 주소가 자동으로 잡힙니다.");
     }
     if (!why.isEmpty()) {
         QMessageBox::warning(this, title, why);
@@ -1647,16 +1724,16 @@ void MainWindow::requestSwapTo(const QStringList& hosts, int index, const peerli
             m_SwapInProgress = false;
             QString why = reply.why;
             if (!reply.ok && reply.unreachable) {
-                why += tr("\n\n시도한 주소: %1\n상대 PC 메인 화면의 'IP 주소'를 설정 창의 '상대 PC 주소'에 입력해 주세요. "
-                          "두 PC는 같은 와이파이/네트워크에 있어야 하고, 상대 PC에서도 '역할 교환'이 켜져 있어야 합니다.")
+                why += tr("\n\n시도한 주소: %1\n두 PC가 같은 와이파이/네트워크에 있고 상대 PC에서도 '역할 교환'이 켜져 있는지 확인하세요. "
+                          "두 PC가 서로 연결된 상태에서 누르면 주소가 자동으로 잡힙니다.")
                            .arg(hosts.join(QStringLiteral(", ")));
             }
-            if (!reply.ok || (!iAmServer && !adoptLayout(reply.layout, &why))) {
+            if (!reply.ok || (!iAmServer && !adoptLayout(reply.layout, reply.name, &why))) {
                 proofreadInfo();   // restores the status text, except when the state is unchanged
                 if (connection_state() == AppConnectionState::DISCONNECTED) {
-                    setStatus(tr("InputLeafPlus is not running."));
+                    setStatus(tr("꺼져 있습니다. '시작'을 누르세요."));
                 } else if (connection_state() == AppConnectionState::TRANSFERRING) {
-                    setStatus(tr("InputLeafPlus is running."));
+                    setStatus(tr("실행 중입니다."));
                 }
                 QMessageBox::warning(this, title, why);
                 return;
@@ -1710,7 +1787,7 @@ peerlink::SwapReply MainWindow::handleSwapRequest(const peerlink::SwapRequest& r
         reply.layout = serverConfig().toVariantMap();
     } else {
         QString why;
-        if (!adoptLayout(request.layout, &why)) {
+        if (!adoptLayout(request.layout, request.fromName, &why)) {
             return refuse(why);
         }
     }
@@ -1776,14 +1853,13 @@ void MainWindow::autoAddScreen(const QString name)
             switch (r) {
             case kAutoAddScreenManualServer:
                 showConfigureServer(
-                    tr("Please add the server (%1) to the grid.")
+                    tr("서버(%1)를 화면 배치에 추가하세요.")
                         .arg(appConfig().screenName()));
                 break;
 
             case kAutoAddScreenManualClient:
                 showConfigureServer(
-                    tr("Please drag the new client screen (%1) "
-                        "to the desired position on the grid.")
+                    tr("새 클라이언트 화면(%1)을 원하는 위치로 끌어다 놓으세요.")
                         .arg(name));
                 break;
             default:
@@ -1864,9 +1940,8 @@ void MainWindow::offerBonjourDownload()
 #if defined(Q_OS_WIN)
     int r = QMessageBox::question(
         this, tr("InputLeafPlus"),
-        tr("Auto config requires Apple Bonjour, which is not running on this "
-           "computer.\n\nOpen the Bonjour download page? You can also just type "
-           "the server address by hand."),
+        tr("서버 자동 찾기에는 Apple Bonjour가 필요한데 이 PC에서 실행되고 있지 않습니다.\n\n"
+           "Bonjour 다운로드 페이지를 열까요? 서버 IP를 직접 입력해도 됩니다."),
         QMessageBox::Yes | QMessageBox::No);
 
     if (r == QMessageBox::Yes) {

@@ -11,13 +11,13 @@
    </rect>
   </property>
   <property name="windowTitle">
-   <string>Hotkey</string>
+   <string>단축키</string>
   </property>
   <layout class="QVBoxLayout">
    <item>
     <widget class="QLabel" name="label">
      <property name="text">
-      <string>Enter the specification for the hotkey:</string>
+      <string>사용할 단축키를 누르세요:</string>
      </property>
     </widget>
    </item>

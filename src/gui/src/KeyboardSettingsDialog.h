@@ -16,6 +16,7 @@
 
 #include <array>
 
+class QButtonGroup;
 class QComboBox;
 class QTableWidget;
 class QWidget;
@@ -28,22 +29,28 @@ public:
                            const QMap<QString, QString>& keyMappings);
 
     const QList<Screen::Modifier>& modifiers() const { return m_Modifiers; }
+    //! One-line description of how \p modifiers places Alt and the Windows key.
+    static QString summary(const QList<Screen::Modifier>& modifiers);
     const QMap<QString, QString>& keyMappings() const { return m_KeyMappings; }
 
 public slots:
     void accept() override;
 
 private:
+    enum class Mode { ByPosition, ByName, Custom };
+
+    static Mode modeOf(const QList<Screen::Modifier>& modifiers);
     static QStringList availableKeys();
     static bool canonicalKey(const QString& text, QString& canonical);
     void addMappingRow(const QString& source = {}, const QString& destination = {});
-    void applyWindowsMacPreset();
-    void resetModifiers();
+    void setMode(Mode mode);
     void removeSelectedMapping();
     void setCapsLockPreset();
 
 private:
     std::array<QComboBox*, 5> m_ModifierBoxes;
+    QButtonGroup* m_ModeGroup;
+    QWidget* m_CustomModifiers;
     QTableWidget* m_MappingTable;
     QList<Screen::Modifier> m_Modifiers;
     QMap<QString, QString> m_KeyMappings;

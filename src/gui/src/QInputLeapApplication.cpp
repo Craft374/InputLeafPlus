@@ -21,6 +21,10 @@
 
 #include <QtCore>
 #include <QtGui>
+#include <QAbstractSpinBox>
+#include <QComboBox>
+#include <QLabel>
+#include <QSlider>
 
 QInputLeapApplication* QInputLeapApplication::s_Instance = nullptr;
 
@@ -28,6 +32,39 @@ QInputLeapApplication::QInputLeapApplication(int& argc, char** argv) :
     QApplication(argc, argv)
 {
     s_Instance = this;
+    installEventFilter(this);
+}
+
+static bool isWheelGuarded(const QWidget* w)
+{
+    return qobject_cast<const QAbstractSpinBox*>(w) || qobject_cast<const QComboBox*>(w) ||
+           qobject_cast<const QSlider*>(w);
+}
+
+bool QInputLeapApplication::eventFilter(QObject* watched, QEvent* event)
+{
+    if (event->type() == QEvent::Polish) {
+        auto* w = qobject_cast<QWidget*>(watched);
+        // WheelFocus lets a wheel pass focus the control before any filter runs.
+        if (w && isWheelGuarded(w) && w->focusPolicy() == Qt::WheelFocus)
+            w->setFocusPolicy(Qt::StrongFocus);
+        // Theme-aware gray for helper text (QSS palette(placeholder-text) needs Qt > 6.6).
+        if (auto* label = qobject_cast<QLabel*>(watched); label && label->property("secondary").toBool())
+            label->setForegroundRole(QPalette::PlaceholderText);
+    } else if (event->type() == QEvent::Wheel) {
+        auto* w = qobject_cast<QWidget*>(watched);
+        // The widget itself or its direct parent (a spinbox/combo line edit); not further up,
+        // so an open combo popup list still scrolls.
+        QWidget* control = w && isWheelGuarded(w) ? w
+                         : w && !w->isWindow() && isWheelGuarded(w->parentWidget()) ? w->parentWidget()
+                         : nullptr;
+        if (control && !control->hasFocus()) {
+            // Ignored + filtered: Qt hands the wheel on to the parent, so the page still scrolls.
+            event->ignore();
+            return true;
+        }
+    }
+    return QApplication::eventFilter(watched, event);
 }
 
 QInputLeapApplication::~QInputLeapApplication() = default;

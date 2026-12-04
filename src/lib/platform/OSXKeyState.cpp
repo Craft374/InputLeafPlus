@@ -25,6 +25,7 @@
 #include <Carbon/Carbon.h>
 #include <CoreServices/CoreServices.h>
 #include <IOKit/hidsystem/IOHIDLib.h>
+#include <IOKit/hidsystem/IOHIDParameter.h>
 
 namespace inputleap {
 
@@ -161,6 +162,10 @@ OSXKeyState::init()
     m_altPressed = false;
     m_superPressed = false;
     m_capsPressed = false;
+
+    // the server's CapsLock key toggles ours (see isIgnoredKey()); its
+    // CapsLock state must not make every key flip ours.
+    setOwnCapsLock(true);
 
     // build virtual key map
     for (size_t i = 0; i < sizeof(s_controlKeys) / sizeof(s_controlKeys[0]);
@@ -595,6 +600,27 @@ void OSXKeyState::postHIDVirtualKey(const std::uint8_t virtualKeyCode, const boo
     }
 }
 
+void OSXKeyState::toggleCapsLock()
+{
+    bool on = false;
+    kern_return_t kr = IOHIDGetModifierLockState(getEventDriver(), kIOHIDCapsLockState, &on);
+    if (kr == KERN_SUCCESS) {
+        kr = IOHIDSetModifierLockState(getEventDriver(), kIOHIDCapsLockState, !on);
+    }
+    if (kr != KERN_SUCCESS) {
+        LOG_WARN("failed to toggle caps lock: %d", kr);
+        return;
+    }
+    LOG_DEBUG("caps lock %s", on ? "off" : "on");
+}
+
+bool OSXKeyState::isIgnoredKey(KeyID key, KeyModifierMask mask) const
+{
+    // we keep our own CapsLock (see KeyMap::mapCharacterKey) so the
+    // server's CapsLock key is the only way to toggle it remotely.
+    return key != kKeyCapsLock && KeyState::isIgnoredKey(key, mask);
+}
+
 void
 OSXKeyState::fakeKey(const Keystroke& keystroke)
 {
@@ -608,6 +634,15 @@ OSXKeyState::fakeKey(const Keystroke& keystroke)
         LOG_DEBUG1(
             "  button=0x%04x virtualKey=0x%04x keyDown=%s",
             button, virtualKey, keyDown ? "down" : "up");
+
+        if (virtualKey == kVK_CapsLock) {
+            // a posted CapsLock flags event doesn't latch the Mac's lock, so
+            // flip the lock itself, once per press like a real keyboard.
+            if (keyDown && !keystroke.m_data.m_button.m_repeat) {
+                toggleCapsLock();
+            }
+            break;
+        }
 
         postHIDVirtualKey(virtualKey, keyDown);
 

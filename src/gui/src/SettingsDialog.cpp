@@ -35,12 +35,40 @@
 #include <QFileDialog>
 #include <QDir>
 
+namespace {
+// Order matches the logCategories setting: keyboard,mouse,clipboard,network,screen.
+QList<std::pair<QCheckBox*, QString>> logCategoryBoxes(const Ui::SettingsDialog& ui)
+{
+    return {{ui.m_pCheckLogKeyboard, QStringLiteral("keyboard")},
+            {ui.m_pCheckLogMouse, QStringLiteral("mouse")},
+            {ui.m_pCheckLogClipboard, QStringLiteral("clipboard")},
+            {ui.m_pCheckLogNetwork, QStringLiteral("network")},
+            {ui.m_pCheckLogScreen, QStringLiteral("screen")}};
+}
+}
+
 SettingsDialog::SettingsDialog(QWidget* parent, AppConfig& config) :
     QDialog(parent, Qt::WindowTitleHint | Qt::WindowSystemMenuHint | Qt::WindowMaximizeButtonHint),
     ui_{std::make_unique<Ui::SettingsDialog>()},
     app_config_(config)
 {
     ui_->setupUi(this);
+
+    // uic needs unique names; the app stylesheet styles every grouped section as QFrame#card.
+    for (auto* card : findChildren<QFrame*>(QRegularExpression(QStringLiteral("^card_")))) {
+        card->setObjectName(QStringLiteral("card"));
+    }
+    connect(ui_->sidebar, &QListWidget::currentRowChanged, this, [this](int row) {
+        if (row < 0) return;
+        ui_->m_pStack->setCurrentIndex(row);
+        ui_->pageTitle->setText(ui_->sidebar->item(row)->text());
+    });
+    ui_->sidebar->setCurrentRow(0);
+
+    // A stray mouse wheel over a port box silently changed the port and broke the connection.
+    for (auto* spin : {ui_->m_pSpinBoxPort, ui_->m_pSpinBoxPhonePort, ui_->m_pSpinBoxPeerPort}) {
+        spin->installEventFilter(this);
+    }
 
     connect(ui_->buttonBox, &QDialogButtonBox::accepted, this, &SettingsDialog::accept);
     connect(ui_->buttonBox, &QDialogButtonBox::rejected, this, &SettingsDialog::reject);
@@ -68,6 +96,10 @@ SettingsDialog::SettingsDialog(QWidget* parent, AppConfig& config) :
     ui_->m_pSpinBoxPeerPort->setValue(app_config_.peerLinkPort());
     ui_->m_pLineEditPeerCode->setText(app_config_.peerPairingCode());
     ui_->m_pLineEditPeerAddress->setText(app_config_.peerAddress());
+    const QStringList logCategories = app_config_.logCategories().split(QLatin1Char(','), Qt::SkipEmptyParts);
+    for (const auto& [box, name] : logCategoryBoxes(*ui_)) {
+        box->setChecked(logCategories.contains(name));
+    }
 
 #if defined(Q_OS_MAC)
     const QStringList selectedDeviceIds = app_config_.macLocalInputDevice().split(
@@ -92,8 +124,9 @@ SettingsDialog::SettingsDialog(QWidget* parent, AppConfig& config) :
     ui_->m_pLineEditTabAddress->setText(app_config_.tabAddress());
     ui_->m_pSpinBoxTabSpeed->setValue(app_config_.tabSpeed());
 #else
-    ui_->m_pGroupMacInput->hide();
-    ui_->m_pGroupTab->hide();   // the tablet bridge maps Mac key codes, so it only runs on a Mac server
+    ui_->sidebar->item(ui_->m_pStack->indexOf(ui_->m_pPageMac))->setHidden(true);
+    // the tablet bridge maps Mac key codes, so it only runs on a Mac server
+    ui_->sidebar->item(ui_->m_pStack->indexOf(ui_->m_pPageTab))->setHidden(true);
 #endif
 
 #if defined(Q_OS_WIN)
@@ -111,6 +144,7 @@ SettingsDialog::SettingsDialog(QWidget* parent, AppConfig& config) :
     connect(ui_->m_pCheckBoxLogToFile, &QCheckBox::stateChanged, this,
             [this](int state) { logToFileChanged(state == 2); });
 #endif
+    logToFileChanged(ui_->m_pCheckBoxLogToFile->isChecked());
     auto refreshPhoneUrls = [this]() {
         const bool on = ui_->m_pCheckBoxPhoneEnabled->isChecked();
         ui_->m_pLabelPhoneUrlsTitle->setVisible(on);
@@ -121,24 +155,22 @@ SettingsDialog::SettingsDialog(QWidget* parent, AppConfig& config) :
     refreshPhoneUrls();
     connect(ui_->m_pCheckBoxPhoneEnabled, &QCheckBox::toggled, this, refreshPhoneUrls);
     connect(ui_->m_pSpinBoxPhonePort, QOverload<int>::of(&QSpinBox::valueChanged), this, refreshPhoneUrls);
-    connect(ui_->m_pCheckBoxPeerEnabled, &QCheckBox::toggled, this, [this](bool on) {
-        if (on && ui_->m_pLineEditPeerCode->text().trimmed().isEmpty()) {
-            ui_->m_pLineEditPeerCode->setText(peerlink::generatePairingCode());
-        }
-    });
+    // No auto-generated code on enable: each PC making its own code was exactly the pairing mix-up.
     connect(ui_->m_pButtonPeerNewCode, &QPushButton::clicked, this, [this]() {
         ui_->m_pLineEditPeerCode->setText(peerlink::generatePairingCode());
+    });
+    connect(ui_->m_pButtonPeerCopy, &QPushButton::clicked, this, [this]() {
+        QGuiApplication::clipboard()->setText(ui_->m_pLineEditPeerCode->text().trimmed());
+        ui_->m_pButtonPeerCopy->setText(QStringLiteral("복사됨"));
+        QTimer::singleShot(1500, ui_->m_pButtonPeerCopy, [this]() {
+            ui_->m_pButtonPeerCopy->setText(QStringLiteral("복사"));
+        });
     });
     connect(ui_->m_pButtonBrowseLog, &QPushButton::clicked, this, &SettingsDialog::browseLogClicked);
     connect(ui_->m_pComboLanguage, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &SettingsDialog::languageChanged);
 
-    // The options scroll and the window is resizable; open at the natural size, capped to the screen
-    // so the OK button never ends up off screen.
-    setSizeGripEnabled(true);
-    setMinimumSize(320, 240);
-    const QScreen* screen = parent != nullptr && parent->screen() != nullptr ? parent->screen() : QGuiApplication::primaryScreen();
-    const QSize wanted = ui_->m_pScrollContents->sizeHint() + QSize(40, ui_->buttonBox->sizeHint().height() + 40);
-    resize(wanted.boundedTo(screen != nullptr ? screen->availableSize() * 0.85 : wanted));
+    // Pages never scroll: open at 720x520 or the tallest page's natural size if that is bigger.
+    resize(sizeHint().expandedTo(QSize(720, 520)));
 }
 
 void SettingsDialog::accept()
@@ -147,19 +179,26 @@ void SettingsDialog::accept()
     const QString phonePin = ui_->m_pLineEditPhonePin->text().trimmed();
     const bool phonePinOk = phonePin.size() >= 4 && phonePin.size() <= 16;
     if (ui_->m_pCheckBoxPhoneEnabled->isChecked() && !phonePinOk) {
+        showPage(ui_->m_pPagePhone);
+        ui_->m_pLineEditPhonePin->setFocus();
         QMessageBox::warning(this, tr("설정"), tr("휴대폰 트랙패드 PIN은 4~16자여야 합니다."));
         return;
     }
     const QString peerCode = ui_->m_pLineEditPeerCode->text().trimmed();
     const bool peerCodeOk = peerlink::isValidPairingCode(peerCode);
     if (ui_->m_pCheckBoxPeerEnabled->isChecked() && !peerCodeOk) {
-        QMessageBox::warning(this, tr("설정"),
-            tr("페어링 코드는 8자 이상이어야 합니다. '새 코드 만들기'를 눌러 주세요."));
+        showPage(ui_->m_pPagePeer);
+        ui_->m_pLineEditPeerCode->setFocus();
+        QMessageBox::warning(this, QStringLiteral("설정"),
+            QStringLiteral("페어링 코드가 없거나 너무 짧습니다(8자 이상).\n\n"
+                           "한쪽 PC에서만 '코드 만들기'를 누르고, 나온 코드를 다른 PC에 그대로 입력해 주세요."));
         return;
     }
     const QString tabAddress = ui_->m_pLineEditTabAddress->text().trimmed();
     if (ui_->m_pCheckBoxTabEnabled->isChecked() &&
         !QRegularExpression(QStringLiteral("^[A-Za-z0-9.\\-]+:\\d{1,5}$")).match(tabAddress).hasMatch()) {
+        showPage(ui_->m_pPageTab);
+        ui_->m_pLineEditTabAddress->setFocus();
         QMessageBox::warning(this, tr("설정"),
             tr("갤럭시 탭 주소는 무선 디버깅 화면의 'IP 주소 및 포트'처럼 192.168.0.9:44503 형식으로 입력해 주세요."));
         return;
@@ -171,6 +210,11 @@ void SettingsDialog::accept()
     app_config_.setLogLevel(ui_->m_pComboLogLevel->currentIndex());
     app_config_.setLogToFile(ui_->m_pCheckBoxLogToFile->isChecked());
     app_config_.setLogFilename(ui_->m_pLineEditLogFilename->text());
+    QStringList logCategories;
+    for (const auto& [box, name] : logCategoryBoxes(*ui_)) {
+        if (box->isChecked()) logCategories << name;
+    }
+    app_config_.setLogCategories(logCategories.join(QLatin1Char(',')));
     app_config_.setLanguage(ui_->m_pComboLanguage->itemData(ui_->m_pComboLanguage->currentIndex()).toString());
     app_config_.setElevateMode(static_cast<ElevateMode>(ui_->m_pComboElevate->currentIndex()));
     app_config_.setAutoHide(ui_->m_pCheckBoxAutoHide->isChecked());
@@ -224,6 +268,7 @@ void SettingsDialog::changeEvent(QEvent* event)
                 ui_->m_pComboLanguage->blockSignals(false);
 
                 ui_->m_pComboLogLevel->setCurrentIndex(logLevelIndex);
+                ui_->pageTitle->setText(ui_->sidebar->currentItem()->text());
                 break;
             }
 
@@ -231,6 +276,17 @@ void SettingsDialog::changeEvent(QEvent* event)
             QDialog::changeEvent(event);
         }
     }
+}
+
+bool SettingsDialog::eventFilter(QObject* watched, QEvent* event)
+{
+    if (event->type() == QEvent::Wheel) return true;   // only the port spin boxes are watched
+    return QDialog::eventFilter(watched, event);
+}
+
+void SettingsDialog::showPage(QWidget* page)
+{
+    ui_->sidebar->setCurrentRow(ui_->m_pStack->indexOf(page));
 }
 
 void SettingsDialog::logToFileChanged(bool checked)

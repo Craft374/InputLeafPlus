@@ -17,7 +17,7 @@
    </sizepolicy>
   </property>
   <property name="windowTitle">
-   <string>Dialog</string>
+   <string>새 클라이언트</string>
   </property>
   <widget class="QWidget" name="gridLayoutWidget">
    <property name="geometry">
@@ -80,7 +80,7 @@
     <item>
      <widget class="QCheckBox" name="m_pCheckBoxIgnoreClient">
       <property name="text">
-       <string>Ignore auto connect clients</string>
+       <string>자동 연결 클라이언트 무시</string>
       </property>
      </widget>
     </item>

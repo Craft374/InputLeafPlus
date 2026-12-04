@@ -27,6 +27,7 @@
 #include "arch/Arch.h"
 #include "arch/XArch.h"
 #include "base/IEventQueue.h"
+#include "base/Log.h"
 
 namespace inputleap {
 
@@ -105,8 +106,14 @@ std::unique_ptr<IDataSocket> TCPListenSocket::accept()
 {
     std::unique_ptr<IDataSocket> socket;
     try {
+        ArchNetAddress addr = nullptr;
         socket = std::make_unique<TCPSocket>(m_events, m_socketMultiplexer,
-                                             ARCH->acceptSocket(m_socket, nullptr));
+                                             ARCH->acceptSocket(m_socket, &addr));
+        if (addr != nullptr) {
+            // the GUI reads this line to know the peer PC for role swap
+            LOG_NOTE("accepted client connection from %s", ARCH->addrToString(addr).c_str());
+            ARCH->closeAddr(addr);
+        }
         setListeningJob();
         return socket;
     }

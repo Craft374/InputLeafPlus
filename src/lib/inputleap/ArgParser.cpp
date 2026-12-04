@@ -361,6 +361,9 @@ ArgParser::parseGenericArgs(Argv& argv)
     else if (argv.shift("-l", "--log", &optarg)) {
         argsBase().m_logFile = optarg;
     }
+    else if (argv.shift("--log-categories", nullptr, &optarg)) {
+        argsBase().m_logCategories = optarg;
+    }
     else if (argv.shift("-f", "--no-daemon")) {
         // not a daemon
         argsBase().m_daemon = false;

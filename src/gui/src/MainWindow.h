@@ -144,6 +144,7 @@ public slots:
         bool clientArgs(QStringList& args, QString& app);
         bool serverArgs(QStringList& args, QString& app);
         void setStatus(const QString& status);
+        void updateStatusTitle();
         void updateFromLogLine(const QString& line);
         QString getIPAddresses();
         void stopService();
@@ -172,7 +173,7 @@ public slots:
         void refreshNetwork();
         peerlink::SwapReply handleSwapRequest(const peerlink::SwapRequest& request);
         void applyRole(AppRole newRole, const QString& peerHost, int peerPort);
-        bool adoptLayout(const QVariantMap& layout, QString* why);
+        bool adoptLayout(const QVariantMap& layout, const QString& oldServer, QString* why);
         QString swapBlocker() const;
 
     private:
@@ -204,6 +205,9 @@ public slots:
         PeerLink* m_pPeerLink = nullptr;         // owned through QObject parent
         bool m_SwapInProgress = false;
         QString m_PeerIpHint;   // the other PC's address as announced over Bonjour (fresh after wifi changes)
+        QString m_LivePeerAddress;   // the other PC's address on the running InputLeap connection
+        int m_ConnectedClients = 0;  // server: clients connected right now (status headline)
+        bool m_ClientLostServer = false;   // client: connection dropped, the core is retrying
 
 private slots:
     void on_m_pCheckBoxAutoConfig_toggled(bool checked);

@@ -1,0 +1,50 @@
+/* App-wide look. Only containers and text are styled: buttons, combos, spin boxes,
+   check boxes and line edits keep the native macOS/Windows look.
+   Palette roles only (dark mode); placeholder-text is not used because Qt 6.6 QSS lacks it,
+   QLabel[secondary="true"] gets its gray from QInputLeapApplication instead. */
+
+QLabel#pageTitle {
+    font-size: 20px;
+    font-weight: 600;
+}
+
+QLabel[secondary="true"] {
+    font-size: 12px;
+}
+
+QListWidget#sidebar {
+    border: none;
+    background: transparent;
+    outline: 0;
+}
+
+QListWidget#sidebar::item {
+    padding: 6px 10px;
+    border-radius: 6px;
+}
+
+QListWidget#sidebar::item:selected {
+    background: palette(highlight);
+    color: palette(highlighted-text);
+}
+
+QFrame#card,
+QFrame[card="true"] {
+    border: 1px solid palette(midlight);
+    border-radius: 10px;
+    background: palette(base);
+}
+
+QGroupBox {
+    border: 1px solid palette(midlight);
+    border-radius: 10px;
+    margin-top: 1.4em;
+    padding: 12px 10px 10px 10px;
+}
+
+QGroupBox::title {
+    subcontrol-origin: margin;
+    subcontrol-position: top left;
+    left: 10px;
+    padding: 0 4px;
+}

@@ -29,8 +29,8 @@ AddClientDialog::AddClientDialog(const QString& clientName, QWidget* parent) :
 {
     ui_->setupUi(this);
 
-    ui_->m_pLabelHead->setText("A client wants to connect. "
-                    "Please choose a location for " + clientName + ".");
+    ui_->m_pLabelHead->setText(QStringLiteral("%1 컴퓨터가 연결하려고 합니다. "
+                                              "이 화면을 둘 위치를 고르세요.").arg(clientName));
 
     QIcon icon(":res/icons/64x64/video-display.png");
     QSize IconSize(32,32);
@@ -67,7 +67,7 @@ AddClientDialog::AddClientDialog(const QString& clientName, QWidget* parent) :
     ui_->m_pDialogButtonBox->setLayoutDirection(Qt::RightToLeft);
 #endif
 
-    QPushButton* advanced = ui_->m_pDialogButtonBox->addButton("Advanced",
+    QPushButton* advanced = ui_->m_pDialogButtonBox->addButton(QStringLiteral("고급"),
                                                     QDialogButtonBox::HelpRole);
     connect(advanced, &QPushButton::clicked, this, &AddClientDialog::handleButtonAdvanced);
 }

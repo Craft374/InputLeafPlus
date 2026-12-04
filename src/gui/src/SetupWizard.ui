@@ -23,11 +23,11 @@
    </size>
   </property>
   <property name="windowTitle">
-   <string>Setup InputLeafPlus</string>
+   <string>InputLeafPlus 설정</string>
   </property>
   <widget class="QWizardPage" name="m_pWelcomePage">
    <property name="title">
-    <string>Welcome</string>
+    <string>환영합니다</string>
    </property>
    <property name="subTitle">
     <string notr="true"/>
@@ -36,7 +36,7 @@
     <item>
      <widget class="QLabel" name="label_3">
       <property name="text">
-       <string>Thanks for installing InputLeafPlus!</string>
+       <string>InputLeafPlus를 설치해 주셔서 감사합니다.</string>
       </property>
       <property name="wordWrap">
        <bool>true</bool>
@@ -70,7 +70,7 @@
          </size>
         </property>
         <property name="text">
-         <string notr="true">&amp;Language:</string>
+         <string notr="true">언어(&amp;L):</string>
         </property>
         <property name="buddy">
          <cstring>m_pComboLanguage</cstring>
@@ -107,11 +107,14 @@
     </item>
     <item>
      <widget class="QLabel" name="label_5">
+      <property name="secondary" stdset="0">
+       <bool>true</bool>
+      </property>
       <property name="locale">
        <locale language="English" country="UnitedKingdom"/>
       </property>
       <property name="text">
-       <string>InputLeafPlus lets you easily share your mouse and keyboard between multiple computers on your desk, and it's Free and Open Source. Just move your mouse off the edge of one computer's screen on to another. You can even share all of your clipboards. All you need is a network connection. InputLeafPlus is cross-platform (works on Windows, macOS and Linux).</string>
+       <string>마우스와 키보드 하나로 책상 위 여러 컴퓨터를 함께 쓸 수 있습니다. 마우스를 화면 가장자리 밖으로 옮기면 옆 컴퓨터로 넘어가고, 클립보드도 함께 씁니다. 같은 네트워크에만 연결되어 있으면 됩니다.</string>
       </property>
       <property name="wordWrap">
        <bool>true</bool>
@@ -128,7 +131,7 @@
     </sizepolicy>
    </property>
    <property name="title">
-    <string>Server or Client?</string>
+    <string>이 컴퓨터의 역할</string>
    </property>
    <property name="subTitle">
     <string/>
@@ -143,12 +146,15 @@
        </font>
       </property>
       <property name="text">
-       <string>&amp;Server (share this computer's mouse and keyboard)</string>
+       <string>서버 - 이 컴퓨터의 마우스와 키보드를 나눠 씁니다(&amp;S)</string>
       </property>
      </widget>
     </item>
     <item>
      <widget class="QLabel" name="m_pClientLabel">
+      <property name="secondary" stdset="0">
+       <bool>true</bool>
+      </property>
       <property name="minimumSize">
        <size>
         <width>0</width>
@@ -156,11 +162,7 @@
        </size>
       </property>
       <property name="text">
-       <string>&lt;!DOCTYPE HTML PUBLIC &quot;-//W3C//DTD HTML 4.0//EN&quot; &quot;http://www.w3.org/TR/REC-html40/strict.dtd&quot;&gt;
-&lt;html&gt;&lt;head&gt;&lt;meta name=&quot;qrichtext&quot; content=&quot;1&quot; /&gt;&lt;style type=&quot;text/css&quot;&gt;
-p, li { white-space: pre-wrap; }
-&lt;/style&gt;&lt;/head&gt;&lt;body style=&quot; font-family:'MS Shell Dlg 2'; font-size:8.25pt; font-weight:400; font-style:normal;&quot;&gt;
-&lt;p style=&quot; margin-top:0px; margin-bottom:0px; margin-left:0px; margin-right:0px; -qt-block-indent:0; text-indent:0px;&quot;&gt;&lt;span style=&quot; font-size:8pt;&quot;&gt;My main mouse and keyboard are connected to this computer. This will allow you to move your mouse over to another computer's screen. There can only be one server in your setup.&lt;/span&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+       <string>주로 쓰는 마우스와 키보드가 이 컴퓨터에 연결되어 있습니다. 마우스를 다른 컴퓨터 화면으로 옮겨 그 컴퓨터를 조작합니다. 서버는 하나만 둘 수 있습니다.</string>
       </property>
       <property name="wordWrap">
        <bool>true</bool>
@@ -192,12 +194,15 @@ p, li { white-space: pre-wrap; }
        </font>
       </property>
       <property name="text">
-       <string>&amp;Client (use another computer's mouse and keyboard)</string>
+       <string>클라이언트 - 다른 컴퓨터의 마우스와 키보드로 조작됩니다(&amp;C)</string>
       </property>
      </widget>
     </item>
     <item>
      <widget class="QLabel" name="m_pServerLabel">
+      <property name="secondary" stdset="0">
+       <bool>true</bool>
+      </property>
       <property name="minimumSize">
        <size>
         <width>0</width>
@@ -205,11 +210,7 @@ p, li { white-space: pre-wrap; }
        </size>
       </property>
       <property name="text">
-       <string>&lt;!DOCTYPE HTML PUBLIC &quot;-//W3C//DTD HTML 4.0//EN&quot; &quot;http://www.w3.org/TR/REC-html40/strict.dtd&quot;&gt;
-&lt;html&gt;&lt;head&gt;&lt;meta name=&quot;qrichtext&quot; content=&quot;1&quot; /&gt;&lt;style type=&quot;text/css&quot;&gt;
-p, li { white-space: pre-wrap; }
-&lt;/style&gt;&lt;/head&gt;&lt;body style=&quot; font-family:'MS Shell Dlg 2'; font-size:8.25pt; font-weight:400; font-style:normal;&quot;&gt;
-&lt;p style=&quot; margin-top:0px; margin-bottom:0px; margin-left:0px; margin-right:0px; -qt-block-indent:0; text-indent:0px;&quot;&gt;&lt;span style=&quot; font-size:8pt;&quot;&gt;You have already set up a server. This computer will be controlled using the server's mouse and keyboard. There can be many clients in your setup.&lt;/span&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+       <string>이미 서버를 설정한 경우 선택하세요. 이 컴퓨터는 서버의 마우스와 키보드로 조작됩니다. 클라이언트는 여러 대 둘 수 있습니다.</string>
       </property>
       <property name="wordWrap">
        <bool>true</bool>

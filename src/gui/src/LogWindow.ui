@@ -23,7 +23,7 @@
    </size>
   </property>
   <property name="windowTitle">
-   <string>Log - InputLeafPlus</string>
+   <string>로그 - InputLeafPlus</string>
   </property>
   <layout class="QVBoxLayout" name="verticalLayout_2">
    <item>
@@ -68,14 +68,14 @@
      <item>
       <widget class="QPushButton" name="m_pButtonClearLog">
        <property name="text">
-        <string>&amp;Clear Log</string>
+        <string>로그 지우기(&amp;C)</string>
        </property>
       </widget>
      </item>
      <item>
       <widget class="QPushButton" name="m_pButtonHide">
        <property name="text">
-        <string>&amp;Hide</string>
+        <string>닫기(&amp;H)</string>
        </property>
       </widget>
      </item>

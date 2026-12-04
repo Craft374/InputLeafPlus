@@ -23,7 +23,7 @@
    </sizepolicy>
   </property>
   <property name="windowTitle">
-   <string>About InputLeafPlus</string>
+   <string>InputLeafPlus 정보</string>
   </property>
   <property name="modal">
    <bool>true</bool>
@@ -39,7 +39,7 @@
      </property>
      <property name="text">
       <string>&lt;p&gt;
-Keyboard and mouse sharing application. Cross platform and open source.&lt;br /&gt;&lt;br /&gt;
+키보드와 마우스를 여러 컴퓨터에서 함께 쓰는 오픈 소스 프로그램입니다.&lt;br /&gt;&lt;br /&gt;
 Copyright © 2022-2024 InputLeap Developers&lt;br /&gt;
 Copyright © 2018 Debauchee Open Source Group&lt;br /&gt;
 Copyright © 2012-2016 Symless Ltd.&lt;br /&gt;
@@ -107,7 +107,7 @@ The GUI is based on QSynergy by Volker Lanz.
         </sizepolicy>
        </property>
        <property name="text">
-        <string>Version:</string>
+        <string>버전:</string>
        </property>
        <property name="margin">
         <number>1</number>
@@ -123,7 +123,7 @@ The GUI is based on QSynergy by Volker Lanz.
         </sizepolicy>
        </property>
        <property name="text">
-        <string>Unknown</string>
+        <string>알 수 없음</string>
        </property>
        <property name="margin">
         <number>1</number>
@@ -163,7 +163,7 @@ The GUI is based on QSynergy by Volker Lanz.
      <item>
       <widget class="QPushButton" name="buttonOk">
        <property name="text">
-        <string>&amp;Ok</string>
+        <string>확인(&amp;O)</string>
        </property>
       </widget>
      </item>

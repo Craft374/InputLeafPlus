@@ -172,6 +172,7 @@ void AppConfig::loadSettings()
     m_PeerLinkPort = settings().value("peerLinkPort", 24802).toInt();
     m_PeerPairingCode = settings().value("peerPairingCode").toString();
     m_PeerAddress = settings().value("peerAddress").toString();
+    m_LogCategories = settings().value("logCategories").toString();
 }
 
 void AppConfig::saveSettings()
@@ -208,6 +209,7 @@ void AppConfig::saveSettings()
     settings().setValue("peerLinkPort", m_PeerLinkPort);
     settings().setValue("peerPairingCode", m_PeerPairingCode);
     settings().setValue("peerAddress", m_PeerAddress);
+    settings().setValue("logCategories", m_LogCategories);
     settings().sync();
 }
 
@@ -298,3 +300,7 @@ void AppConfig::setPeerPairingCode(const QString& code) { m_PeerPairingCode = co
 const QString& AppConfig::peerAddress() const { return m_PeerAddress; }
 
 void AppConfig::setPeerAddress(const QString& address) { m_PeerAddress = address; }
+
+const QString& AppConfig::logCategories() const { return m_LogCategories; }
+
+void AppConfig::setLogCategories(const QString& categories) { m_LogCategories = categories; }

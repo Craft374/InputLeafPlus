@@ -16,16 +16,155 @@
     <property name="sizeConstraint">
      <enum>QLayout::SetFixedSize</enum>
     </property>
+    <property name="spacing">
+     <number>12</number>
+    </property>
+    <property name="leftMargin">
+     <number>20</number>
+    </property>
+    <property name="topMargin">
+     <number>20</number>
+    </property>
+    <property name="rightMargin">
+     <number>20</number>
+    </property>
+    <property name="bottomMargin">
+     <number>20</number>
+    </property>
+    <item>
+     <layout class="QHBoxLayout" name="statusLayout">
+      <property name="spacing">
+       <number>12</number>
+      </property>
+      <item>
+       <widget class="QLabel" name="m_pStatusIcon">
+        <property name="minimumSize">
+         <size>
+          <width>40</width>
+          <height>40</height>
+         </size>
+        </property>
+        <property name="alignment">
+         <set>Qt::AlignTop|Qt::AlignHCenter</set>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <layout class="QVBoxLayout" name="statusTextLayout">
+        <property name="spacing">
+         <number>2</number>
+        </property>
+        <item>
+         <widget class="QLabel" name="pageTitle">
+          <property name="text">
+           <string>꺼짐</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QLabel" name="m_pStatusLabel">
+          <property name="minimumSize">
+           <size>
+            <width>420</width>
+            <height>0</height>
+           </size>
+          </property>
+          <property name="maximumSize">
+           <size>
+            <width>420</width>
+            <height>16777215</height>
+           </size>
+          </property>
+          <property name="text">
+           <string>꺼져 있습니다. '시작'을 누르세요.</string>
+          </property>
+          <property name="wordWrap">
+           <bool>true</bool>
+          </property>
+          <property name="secondary" stdset="0">
+           <bool>true</bool>
+          </property>
+         </widget>
+        </item>
+       </layout>
+      </item>
+     </layout>
+    </item>
+    <item>
+     <layout class="QFormLayout" name="infoLayout">
+      <property name="horizontalSpacing">
+       <number>12</number>
+      </property>
+      <property name="verticalSpacing">
+       <number>8</number>
+      </property>
+      <item row="0" column="0">
+       <widget class="QLabel" name="label_2">
+        <property name="text">
+         <string>이 PC의 IP 주소</string>
+        </property>
+       </widget>
+      </item>
+      <item row="0" column="1">
+       <layout class="QHBoxLayout" name="ipLayout">
+        <item>
+         <widget class="QLabel" name="m_pLabelIpAddresses">
+          <property name="text">
+           <string notr="true"/>
+          </property>
+          <property name="textInteractionFlags">
+           <set>Qt::TextSelectableByMouse</set>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="m_pButtonCopyIp">
+          <property name="toolTip">
+           <string>굵게 표시된 IP 주소를 복사합니다. 다른 PC에 붙여 넣으세요.</string>
+          </property>
+          <property name="text">
+           <string>복사</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <spacer name="ipSpacer">
+          <property name="orientation">
+           <enum>Qt::Horizontal</enum>
+          </property>
+          <property name="sizeHint" stdset="0">
+           <size>
+            <width>0</width>
+            <height>0</height>
+           </size>
+          </property>
+         </spacer>
+        </item>
+       </layout>
+      </item>
+      <item row="1" column="0">
+       <widget class="QLabel" name="label_5">
+        <property name="text">
+         <string>이 PC의 이름</string>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="1">
+       <widget class="QLabel" name="m_pLabelScreenName">
+        <property name="text">
+         <string notr="true"/>
+        </property>
+        <property name="textInteractionFlags">
+         <set>Qt::TextSelectableByMouse</set>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </item>
     <item>
      <widget class="QGroupBox" name="m_pGroupServer">
-      <property name="sizePolicy">
-       <sizepolicy hsizetype="Preferred" vsizetype="Preferred">
-        <horstretch>0</horstretch>
-        <verstretch>0</verstretch>
-       </sizepolicy>
-      </property>
       <property name="title">
-       <string>Ser&amp;ver (share this computer's mouse and keyboard):</string>
+       <string>서버 — 이 PC의 키보드와 마우스를 다른 PC와 함께 씁니다</string>
       </property>
       <property name="checkable">
        <bool>true</bool>
@@ -33,44 +172,19 @@
       <property name="checked">
        <bool>true</bool>
       </property>
-      <layout class="QVBoxLayout">
-       <item>
-        <layout class="QFormLayout" name="formLayout">
-         <property name="fieldGrowthPolicy">
-          <enum>QFormLayout::AllNonFixedFieldsGrow</enum>
-         </property>
-         <item row="0" column="0">
-          <widget class="QLabel" name="label_2">
-           <property name="text">
-            <string>IP addresses:</string>
-           </property>
-          </widget>
-         </item>
-         <item row="0" column="1">
-          <widget class="QLabel" name="m_pLabelIpAddresses">
-           <property name="text">
-            <string notr="true"/>
-           </property>
-          </widget>
-         </item>
-        </layout>
-       </item>
-       <item>
-        <widget class="QRadioButton" name="m_pRadioInternalConfig">
-         <property name="text">
-          <string>Configure interactively:</string>
-         </property>
-         <property name="checked">
-          <bool>true</bool>
-         </property>
-        </widget>
-       </item>
+      <layout class="QVBoxLayout" name="serverLayout">
+       <property name="spacing">
+        <number>8</number>
+       </property>
        <item>
         <layout class="QHBoxLayout" name="horizontalLayout_4">
          <item>
-          <widget class="QPushButton" name="m_pButtonConfigureServer">
+          <widget class="QRadioButton" name="m_pRadioInternalConfig">
            <property name="text">
-            <string>&amp;Configure Server...</string>
+            <string>화면 배치를 앱에서 정하기</string>
+           </property>
+           <property name="checked">
+            <bool>true</bool>
            </property>
           </widget>
          </item>
@@ -81,27 +195,34 @@
            </property>
            <property name="sizeHint" stdset="0">
             <size>
-             <width>40</width>
-             <height>20</height>
+             <width>20</width>
+             <height>0</height>
             </size>
            </property>
           </spacer>
+         </item>
+         <item>
+          <widget class="QPushButton" name="m_pButtonConfigureServer">
+           <property name="text">
+            <string>화면 배치 설정...</string>
+           </property>
+          </widget>
          </item>
         </layout>
        </item>
        <item>
         <widget class="QRadioButton" name="m_pRadioExternalConfig">
          <property name="text">
-          <string>Use existing configuration:</string>
+          <string>직접 만든 설정 파일 쓰기 (고급)</string>
          </property>
         </widget>
        </item>
        <item>
-        <layout class="QHBoxLayout">
+        <layout class="QHBoxLayout" name="configFileLayout">
          <item>
           <widget class="QLabel" name="m_pLabelConfigurationFile">
            <property name="text">
-            <string>&amp;Configuration file:</string>
+            <string>설정 파일:</string>
            </property>
            <property name="buddy">
             <cstring>m_pLineEditConfigFile</cstring>
@@ -121,7 +242,7 @@
             <bool>false</bool>
            </property>
            <property name="text">
-            <string>&amp;Browse...</string>
+            <string>찾아보기...</string>
            </property>
           </widget>
          </item>
@@ -132,14 +253,8 @@
     </item>
     <item>
      <widget class="QGroupBox" name="m_pGroupClient">
-      <property name="sizePolicy">
-       <sizepolicy hsizetype="Preferred" vsizetype="Preferred">
-        <horstretch>0</horstretch>
-        <verstretch>0</verstretch>
-       </sizepolicy>
-      </property>
       <property name="title">
-       <string>&amp;Client (use another computer's mouse and keyboard):</string>
+       <string>클라이언트 — 다른 PC의 키보드와 마우스로 이 PC를 씁니다</string>
       </property>
       <property name="checkable">
        <bool>true</bool>
@@ -151,41 +266,40 @@
        <property name="fieldGrowthPolicy">
         <enum>QFormLayout::AllNonFixedFieldsGrow</enum>
        </property>
+       <property name="horizontalSpacing">
+        <number>12</number>
+       </property>
+       <property name="verticalSpacing">
+        <number>8</number>
+       </property>
        <item row="0" column="0">
-        <widget class="QLabel" name="label_5">
-         <property name="text">
-          <string>Screen name:</string>
-         </property>
-        </widget>
-       </item>
-       <item row="0" column="1">
-        <widget class="QLabel" name="m_pLabelScreenName">
-         <property name="text">
-          <string notr="true"/>
-         </property>
-        </widget>
-       </item>
-       <item row="2" column="0">
         <widget class="QLabel" name="m_pLabelServerName">
          <property name="text">
-          <string>Server I&amp;P:</string>
+          <string>서버 IP:</string>
          </property>
          <property name="buddy">
           <cstring>m_pLineEditHostname</cstring>
          </property>
         </widget>
        </item>
-       <item row="2" column="1">
-        <widget class="QLineEdit" name="m_pLineEditHostname"/>
-       </item>
-       <item row="3" column="0">
-        <widget class="QCheckBox" name="m_pCheckBoxAutoConfig">
-         <property name="text">
-          <string>Auto config</string>
+       <item row="0" column="1">
+        <widget class="QLineEdit" name="m_pLineEditHostname">
+         <property name="placeholderText">
+          <string>서버 PC 화면에 보이는 IP 주소 (예: 192.168.0.5)</string>
          </property>
         </widget>
        </item>
-       <item row="3" column="1">
+       <item row="1" column="0">
+        <widget class="QCheckBox" name="m_pCheckBoxAutoConfig">
+         <property name="toolTip">
+          <string>같은 네트워크의 서버를 자동으로 찾아 연결합니다.</string>
+         </property>
+         <property name="text">
+          <string>서버 자동 찾기</string>
+         </property>
+        </widget>
+       </item>
+       <item row="1" column="1">
         <widget class="QComboBox" name="m_pComboServerList">
          <property name="sizePolicy">
           <sizepolicy hsizetype="Maximum" vsizetype="Preferred">
@@ -206,13 +320,16 @@
     </item>
     <item>
      <layout class="QHBoxLayout" name="horizontalLayout">
-      <property name="sizeConstraint">
-       <enum>QLayout::SetDefaultConstraint</enum>
+      <property name="spacing">
+       <number>8</number>
       </property>
       <item>
-       <widget class="QLabel" name="m_pStatusLabel">
+       <widget class="QPushButton" name="m_pButtonSwapRole">
+        <property name="toolTip">
+         <string>상대 PC와 서버/클라이언트 역할을 서로 바꿉니다. 두 PC가 연결된 상태에서 누르면 됩니다. (설정 창에서 'PC 역할 교환'을 켜고 양쪽에 같은 페어링 코드를 넣어야 합니다.)</string>
+        </property>
         <property name="text">
-         <string>Ready</string>
+         <string>역할 교환</string>
         </property>
        </widget>
       </item>
@@ -223,26 +340,16 @@
         </property>
         <property name="sizeHint" stdset="0">
          <size>
-          <width>40</width>
-          <height>20</height>
+          <width>20</width>
+          <height>0</height>
          </size>
         </property>
        </spacer>
       </item>
       <item>
-       <widget class="QPushButton" name="m_pButtonSwapRole">
-        <property name="toolTip">
-         <string>상대 PC와 서버/클라이언트 역할을 서로 바꿉니다. 설정 창에서 'PC 간 역할 교환'을 켜고 양쪽에 같은 코드를 입력해야 합니다.</string>
-        </property>
-        <property name="text">
-         <string>역할 교환</string>
-        </property>
-       </widget>
-      </item>
-      <item>
        <widget class="QPushButton" name="m_pButtonQuit">
         <property name="text">
-         <string>&amp;Quit</string>
+         <string>종료</string>
         </property>
        </widget>
       </item>
@@ -251,15 +358,21 @@
         <property name="enabled">
          <bool>false</bool>
         </property>
+        <property name="toolTip">
+         <string>연결을 끊었다가 다시 시작합니다.</string>
+        </property>
         <property name="text">
-         <string>&amp;Reload</string>
+         <string>다시 시작</string>
         </property>
        </widget>
       </item>
       <item>
        <widget class="QPushButton" name="m_pButtonToggleStart">
         <property name="text">
-         <string>&amp;Start</string>
+         <string>시작</string>
+        </property>
+        <property name="default">
+         <bool>true</bool>
         </property>
        </widget>
       </item>
@@ -269,7 +382,7 @@
   </widget>
   <action name="m_pActionAbout">
    <property name="text">
-    <string>&amp;About InputLeafPlus...</string>
+    <string>InputLeafPlus 정보</string>
    </property>
    <property name="shortcut">
     <string notr="true"/>
@@ -288,10 +401,10 @@
   </action>
   <action name="m_pActionQuit">
    <property name="text">
-    <string>&amp;Quit</string>
+    <string>종료</string>
    </property>
    <property name="statusTip">
-    <string>Quit</string>
+    <string>종료</string>
    </property>
    <property name="shortcut">
     <string notr="true">Ctrl+Q</string>
@@ -302,10 +415,10 @@
   </action>
   <action name="m_pActionStartCmdApp">
    <property name="text">
-    <string>&amp;Start</string>
+    <string>시작</string>
    </property>
    <property name="statusTip">
-    <string>Run</string>
+    <string>시작</string>
    </property>
    <property name="shortcut">
     <string notr="true">Ctrl+S</string>
@@ -316,10 +429,10 @@
     <bool>false</bool>
    </property>
    <property name="text">
-    <string>S&amp;top</string>
+    <string>중지</string>
    </property>
    <property name="statusTip">
-    <string>Stop</string>
+    <string>중지</string>
    </property>
    <property name="shortcut">
     <string notr="true">Ctrl+T</string>
@@ -327,10 +440,10 @@
   </action>
   <action name="m_pActionMinimize">
    <property name="text">
-    <string>&amp;Hide</string>
+    <string>창 숨기기</string>
    </property>
    <property name="toolTip">
-    <string>Hide</string>
+    <string>창 숨기기</string>
    </property>
    <property name="shortcut">
     <string notr="true">F5</string>
@@ -338,10 +451,10 @@
   </action>
   <action name="m_pActionRestore">
    <property name="text">
-    <string>&amp;Show</string>
+    <string>창 보이기</string>
    </property>
    <property name="toolTip">
-    <string>Show</string>
+    <string>창 보이기</string>
    </property>
    <property name="shortcut">
     <string notr="true"/>
@@ -349,10 +462,10 @@
   </action>
   <action name="m_pActionSave">
    <property name="text">
-    <string>S&amp;ave configuration</string>
+    <string>화면 배치를 파일로 저장...</string>
    </property>
    <property name="statusTip">
-    <string>Save the interactively generated server configuration to a file.</string>
+    <string>앱에서 정한 서버 화면 배치를 설정 파일로 저장합니다.</string>
    </property>
    <property name="shortcut">
     <string notr="true">Ctrl+Alt+S</string>
@@ -360,10 +473,10 @@
   </action>
   <action name="m_pActionSettings">
    <property name="text">
-    <string>Change &amp;Settings</string>
+    <string>설정...</string>
    </property>
    <property name="statusTip">
-    <string>Edit settings</string>
+    <string>설정 열기</string>
    </property>
    <property name="shortcut">
     <string notr="true">F4</string>
@@ -374,10 +487,10 @@
   </action>
   <action name="m_pActionShowLog">
    <property name="text">
-    <string>Show &amp;Log</string>
+    <string>로그 보기</string>
    </property>
    <property name="toolTip">
-    <string>Show Log</string>
+    <string>로그 보기</string>
    </property>
    <property name="shortcut">
     <string notr="true">F2</string>
@@ -385,10 +498,10 @@
   </action>
   <action name="m_pActionReload">
    <property name="text">
-    <string>&amp;Reload</string>
+    <string>다시 시작</string>
    </property>
    <property name="toolTip">
-    <string>Reload app</string>
+    <string>연결을 끊었다가 다시 시작합니다.</string>
    </property>
    <property name="shortcut">
     <string notr="true"/>

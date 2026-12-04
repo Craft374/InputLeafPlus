@@ -18,7 +18,10 @@
 
 #pragma once
 
+#include "BaseConfig.h"
+
 #include <QDialog>
+#include <QList>
 #include <QMap>
 #include <QString>
 #include <memory>
@@ -53,4 +56,5 @@ class ScreenSettingsDialog : public QDialog
         std::unique_ptr<Ui::ScreenSettingsDialog> ui_;
         Screen* m_pScreen;
         QMap<QString, QString> m_KeyMappings;
+        QList<BaseConfig::Modifier> m_Modifiers;
 };

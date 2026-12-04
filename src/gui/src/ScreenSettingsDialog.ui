@@ -6,489 +6,353 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>434</width>
-    <height>437</height>
+    <width>480</width>
+    <height>460</height>
    </rect>
   </property>
   <property name="windowTitle">
-   <string>Screen Settings</string>
+   <string>화면 설정</string>
   </property>
-  <layout class="QVBoxLayout">
+  <layout class="QVBoxLayout" name="m_pLayoutMain">
+   <property name="spacing">
+    <number>12</number>
+   </property>
+   <property name="leftMargin">
+    <number>20</number>
+   </property>
+   <property name="topMargin">
+    <number>20</number>
+   </property>
+   <property name="rightMargin">
+    <number>20</number>
+   </property>
+   <property name="bottomMargin">
+    <number>20</number>
+   </property>
    <item>
-    <layout class="QHBoxLayout">
-     <item>
-      <widget class="QLabel" name="label_7">
-       <property name="text">
-        <string>Screen &amp;name:</string>
-       </property>
-       <property name="buddy">
-        <cstring>m_pLineEditName</cstring>
-       </property>
-      </widget>
-     </item>
-     <item>
-      <widget class="QLineEdit" name="m_pLineEditName"/>
-     </item>
-    </layout>
-   </item>
-   <item>
-    <layout class="QHBoxLayout">
-     <item>
-      <widget class="QGroupBox" name="m_pGroupAliases">
-       <property name="enabled">
-        <bool>true</bool>
-       </property>
-       <property name="title">
-        <string>A&amp;liases</string>
-       </property>
-       <property name="checked">
-        <bool>false</bool>
-       </property>
-       <layout class="QGridLayout">
-        <item row="0" column="0">
-         <widget class="QLineEdit" name="m_pLineEditAlias"/>
-        </item>
-        <item row="0" column="1">
-         <widget class="QPushButton" name="m_pButtonAddAlias">
-          <property name="enabled">
-           <bool>false</bool>
-          </property>
-          <property name="text">
-           <string>&amp;Add</string>
-          </property>
-         </widget>
-        </item>
-        <item row="1" column="0" rowspan="2">
-         <widget class="QListWidget" name="m_pListAliases">
-          <property name="selectionMode">
-           <enum>QAbstractItemView::ExtendedSelection</enum>
-          </property>
-         </widget>
-        </item>
-        <item row="1" column="1">
-         <widget class="QPushButton" name="m_pButtonRemoveAlias">
-          <property name="enabled">
-           <bool>false</bool>
-          </property>
-          <property name="text">
-           <string>&amp;Remove</string>
-          </property>
-         </widget>
-        </item>
-        <item row="2" column="1">
-         <spacer>
-          <property name="orientation">
-           <enum>Qt::Vertical</enum>
-          </property>
-          <property name="sizeHint" stdset="0">
-           <size>
-            <width>20</width>
-            <height>126</height>
-           </size>
-          </property>
-         </spacer>
-        </item>
-       </layout>
-      </widget>
-     </item>
-     <item>
-      <widget class="QGroupBox" name="m_pGroupModifiers">
-       <property name="title">
-        <string>&amp;Modifier keys</string>
-       </property>
-       <property name="checked">
-        <bool>false</bool>
-       </property>
-       <layout class="QGridLayout">
-        <item row="0" column="0">
-         <widget class="QLabel" name="label_2">
-          <property name="text">
-           <string>&amp;Shift:</string>
-          </property>
-          <property name="buddy">
-           <cstring>m_pComboBoxShift</cstring>
-          </property>
-         </widget>
-        </item>
-        <item row="0" column="1">
-         <widget class="QComboBox" name="m_pComboBoxShift">
-          <item>
-           <property name="text">
-            <string>Shift</string>
-           </property>
-          </item>
-          <item>
-           <property name="text">
-            <string>Ctrl</string>
-           </property>
-          </item>
-          <item>
-           <property name="text">
-            <string>Alt</string>
-           </property>
-          </item>
-          <item>
-           <property name="text">
-            <string>Meta</string>
-           </property>
-          </item>
-          <item>
-           <property name="text">
-            <string>Super</string>
-           </property>
-          </item>
-          <item>
-           <property name="text">
-            <string>None</string>
-           </property>
-          </item>
-         </widget>
-        </item>
-        <item row="1" column="0">
-         <widget class="QLabel" name="label_3">
-          <property name="text">
-           <string>&amp;Ctrl:</string>
-          </property>
-          <property name="buddy">
-           <cstring>m_pComboBoxCtrl</cstring>
-          </property>
-         </widget>
-        </item>
-        <item row="1" column="1">
-         <widget class="QComboBox" name="m_pComboBoxCtrl">
-          <property name="currentIndex">
-           <number>1</number>
-          </property>
-          <item>
-           <property name="text">
-            <string>Shift</string>
-           </property>
-          </item>
-          <item>
-           <property name="text">
-            <string>Ctrl</string>
-           </property>
-          </item>
-          <item>
-           <property name="text">
-            <string>Alt</string>
-           </property>
-          </item>
-          <item>
-           <property name="text">
-            <string>Meta</string>
-           </property>
-          </item>
-          <item>
-           <property name="text">
-            <string>Super</string>
-           </property>
-          </item>
-          <item>
-           <property name="text">
-            <string>None</string>
-           </property>
-          </item>
-         </widget>
-        </item>
-        <item row="2" column="0">
-         <widget class="QLabel" name="label_4">
-          <property name="text">
-           <string>Al&amp;t:</string>
-          </property>
-          <property name="buddy">
-           <cstring>m_pComboBoxAlt</cstring>
-          </property>
-         </widget>
-        </item>
-        <item row="2" column="1">
-         <widget class="QComboBox" name="m_pComboBoxAlt">
-          <property name="currentIndex">
-           <number>2</number>
-          </property>
-          <item>
-           <property name="text">
-            <string>Shift</string>
-           </property>
-          </item>
-          <item>
-           <property name="text">
-            <string>Ctrl</string>
-           </property>
-          </item>
-          <item>
-           <property name="text">
-            <string>Alt</string>
-           </property>
-          </item>
-          <item>
-           <property name="text">
-            <string>Meta</string>
-           </property>
-          </item>
-          <item>
-           <property name="text">
-            <string>Super</string>
-           </property>
-          </item>
-          <item>
-           <property name="text">
-            <string>None</string>
-           </property>
-          </item>
-         </widget>
-        </item>
-        <item row="3" column="0">
-         <widget class="QLabel" name="label_5">
-          <property name="text">
-           <string>M&amp;eta:</string>
-          </property>
-          <property name="buddy">
-           <cstring>m_pComboBoxMeta</cstring>
-          </property>
-         </widget>
-        </item>
-        <item row="3" column="1">
-         <widget class="QComboBox" name="m_pComboBoxMeta">
-          <property name="currentIndex">
-           <number>3</number>
-          </property>
-          <item>
-           <property name="text">
-            <string>Shift</string>
-           </property>
-          </item>
-          <item>
-           <property name="text">
-            <string>Ctrl</string>
-           </property>
-          </item>
-          <item>
-           <property name="text">
-            <string>Alt</string>
-           </property>
-          </item>
-          <item>
-           <property name="text">
-            <string>Meta</string>
-           </property>
-          </item>
-          <item>
-           <property name="text">
-            <string>Super</string>
-           </property>
-          </item>
-          <item>
-           <property name="text">
-            <string>None</string>
-           </property>
-          </item>
-         </widget>
-        </item>
-        <item row="4" column="0">
-         <widget class="QLabel" name="label_6">
-          <property name="text">
-           <string>S&amp;uper:</string>
-          </property>
-          <property name="buddy">
-           <cstring>m_pComboBoxSuper</cstring>
-          </property>
-         </widget>
-        </item>
-        <item row="4" column="1">
-         <widget class="QComboBox" name="m_pComboBoxSuper">
-          <property name="currentIndex">
-           <number>4</number>
-          </property>
-          <item>
-           <property name="text">
-            <string>Shift</string>
-           </property>
-          </item>
-          <item>
-           <property name="text">
-            <string>Ctrl</string>
-           </property>
-          </item>
-          <item>
-           <property name="text">
-            <string>Alt</string>
-           </property>
-          </item>
-          <item>
-           <property name="text">
-            <string>Meta</string>
-           </property>
-          </item>
-          <item>
-           <property name="text">
-            <string>Super</string>
-           </property>
-          </item>
-          <item>
-           <property name="text">
-            <string>None</string>
-           </property>
-          </item>
-         </widget>
-        </item>
-        <item row="5" column="0" colspan="2">
-         <widget class="QPushButton" name="m_pButtonKeyboardSettings">
-          <property name="text">
-           <string>Keyboard settings...</string>
-          </property>
-         </widget>
-        </item>
-       </layout>
-      </widget>
-     </item>
-    </layout>
-   </item>
-   <item>
-    <layout class="QHBoxLayout">
-     <item>
-      <widget class="QGroupBox" name="m_pGroupSwitchCorners">
-       <property name="title">
-        <string>&amp;Dead corners</string>
-       </property>
-       <property name="checked">
-        <bool>false</bool>
-       </property>
-       <layout class="QGridLayout">
-        <item row="0" column="0">
-         <widget class="QCheckBox" name="m_pCheckBoxCornerTopLeft">
-          <property name="text">
-           <string>Top-left</string>
-          </property>
-         </widget>
-        </item>
-        <item row="0" column="1">
-         <widget class="QCheckBox" name="m_pCheckBoxCornerTopRight">
-          <property name="text">
-           <string>Top-right</string>
-          </property>
-         </widget>
-        </item>
-        <item row="1" column="0">
-         <widget class="QCheckBox" name="m_pCheckBoxCornerBottomLeft">
-          <property name="text">
-           <string>Bottom-left</string>
-          </property>
-         </widget>
-        </item>
-        <item row="1" column="1">
-         <widget class="QCheckBox" name="m_pCheckBoxCornerBottomRight">
-          <property name="text">
-           <string>Bottom-right</string>
-          </property>
-         </widget>
-        </item>
-        <item row="2" column="0" colspan="2">
-         <layout class="QHBoxLayout">
-          <item>
-           <widget class="QLabel" name="label">
-            <property name="text">
-             <string>Corner Si&amp;ze:</string>
-            </property>
-            <property name="buddy">
-             <cstring>m_pSpinBoxSwitchCornerSize</cstring>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <spacer>
-            <property name="orientation">
-             <enum>Qt::Horizontal</enum>
-            </property>
-            <property name="sizeHint" stdset="0">
-             <size>
-              <width>40</width>
-              <height>20</height>
-             </size>
-            </property>
-           </spacer>
-          </item>
-          <item>
-           <widget class="QSpinBox" name="m_pSpinBoxSwitchCornerSize"/>
-          </item>
-         </layout>
-        </item>
-       </layout>
-      </widget>
-     </item>
-     <item>
-      <widget class="QGroupBox" name="m_pGroupFixes">
-       <property name="title">
-        <string>&amp;Fixes</string>
-       </property>
-       <property name="checked">
-        <bool>false</bool>
-       </property>
-       <layout class="QGridLayout">
-        <item row="0" column="0">
-         <widget class="QCheckBox" name="m_pCheckBoxCapsLock">
-          <property name="text">
-           <string>Fix CAPS LOCK key</string>
-          </property>
-         </widget>
-        </item>
-        <item row="1" column="0">
-         <widget class="QCheckBox" name="m_pCheckBoxNumLock">
-          <property name="text">
-           <string>Fix NUM LOCK key</string>
-          </property>
-         </widget>
-        </item>
-        <item row="2" column="0">
-         <widget class="QCheckBox" name="m_pCheckBoxScrollLock">
-          <property name="text">
-           <string>Fix SCROLL LOCK key</string>
-          </property>
-         </widget>
-        </item>
-        <item row="3" column="0">
-         <widget class="QCheckBox" name="m_pCheckBoxXTest">
-          <property name="text">
-           <string>Fix XTest for Xinerama</string>
-          </property>
-          <property name="checked">
-           <bool>false</bool>
-          </property>
-         </widget>
-        </item>
-	<item row="4" column="0">
-         <widget class="QCheckBox" name="m_pCheckBoxPreserveFocus">
-          <property name="text">
-           <string>Fix Preserve Focus</string>
-          </property>
-          <property name="checked">
-           <bool>false</bool>
-          </property>
-         </widget>
-        </item>
-        <item row="5" column="0">
-         <spacer>
-          <property name="orientation">
-           <enum>Qt::Vertical</enum>
-          </property>
-          <property name="sizeHint" stdset="0">
-           <size>
-            <width>20</width>
-            <height>40</height>
-           </size>
-          </property>
-         </spacer>
-        </item>
-       </layout>
-      </widget>
-     </item>
-    </layout>
-   </item>
-   <item>
-    <widget class="QCheckBox" name="m_pCheckBoxReverseScroll">
+    <widget class="QLabel" name="pageTitle">
      <property name="text">
-      <string>Reverse scroll direction on this screen</string>
+      <string>화면</string>
      </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QGroupBox" name="m_pGroupName">
+     <property name="title">
+      <string>이름</string>
+     </property>
+     <layout class="QVBoxLayout">
+      <property name="spacing">
+       <number>8</number>
+      </property>
+      <item>
+       <widget class="QLineEdit" name="m_pLineEditName"/>
+      </item>
+      <item>
+       <widget class="QLabel" name="m_pLabelNameHelp">
+        <property name="text">
+         <string>이 화면 PC의 InputLeafPlus에 적힌 화면 이름과 같아야 합니다.</string>
+        </property>
+        <property name="wordWrap">
+         <bool>true</bool>
+        </property>
+        <property name="secondary" stdset="0">
+         <bool>true</bool>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QGroupBox" name="m_pGroupKeyboard">
+     <property name="title">
+      <string>키보드</string>
+     </property>
+     <layout class="QHBoxLayout">
+      <item>
+       <widget class="QLabel" name="m_pLabelKeyboardSummary">
+        <property name="wordWrap">
+         <bool>true</bool>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QPushButton" name="m_pButtonKeyboardSettings">
+        <property name="text">
+         <string>키보드 설정…</string>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QGroupBox" name="m_pGroupMouse">
+     <property name="title">
+      <string>마우스</string>
+     </property>
+     <layout class="QGridLayout">
+      <property name="verticalSpacing">
+       <number>8</number>
+      </property>
+      <item row="0" column="0" colspan="2">
+       <widget class="QCheckBox" name="m_pCheckBoxReverseScroll">
+        <property name="text">
+         <string>이 화면에서 스크롤 방향 반대로</string>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="0" colspan="2">
+       <widget class="QLabel" name="m_pLabelCornersHelp">
+        <property name="text">
+         <string>체크한 모서리로 마우스를 밀면 다른 화면으로 넘어가지 않습니다.</string>
+        </property>
+        <property name="wordWrap">
+         <bool>true</bool>
+        </property>
+        <property name="secondary" stdset="0">
+         <bool>true</bool>
+        </property>
+       </widget>
+      </item>
+      <item row="2" column="0">
+       <widget class="QCheckBox" name="m_pCheckBoxCornerTopLeft">
+        <property name="text">
+         <string>왼쪽 위</string>
+        </property>
+       </widget>
+      </item>
+      <item row="2" column="1">
+       <widget class="QCheckBox" name="m_pCheckBoxCornerTopRight">
+        <property name="text">
+         <string>오른쪽 위</string>
+        </property>
+       </widget>
+      </item>
+      <item row="3" column="0">
+       <widget class="QCheckBox" name="m_pCheckBoxCornerBottomLeft">
+        <property name="text">
+         <string>왼쪽 아래</string>
+        </property>
+       </widget>
+      </item>
+      <item row="3" column="1">
+       <widget class="QCheckBox" name="m_pCheckBoxCornerBottomRight">
+        <property name="text">
+         <string>오른쪽 아래</string>
+        </property>
+       </widget>
+      </item>
+      <item row="4" column="0" colspan="2">
+       <layout class="QHBoxLayout">
+        <item>
+         <widget class="QLabel" name="label">
+          <property name="text">
+           <string>모서리 크기</string>
+          </property>
+          <property name="buddy">
+           <cstring>m_pSpinBoxSwitchCornerSize</cstring>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <spacer>
+          <property name="orientation">
+           <enum>Qt::Horizontal</enum>
+          </property>
+          <property name="sizeHint" stdset="0">
+           <size>
+            <width>40</width>
+            <height>20</height>
+           </size>
+          </property>
+         </spacer>
+        </item>
+        <item>
+         <widget class="QSpinBox" name="m_pSpinBoxSwitchCornerSize">
+          <property name="suffix">
+           <string> px</string>
+          </property>
+         </widget>
+        </item>
+       </layout>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QPushButton" name="m_pButtonAdvanced">
+     <property name="text">
+      <string>고급 설정 보기</string>
+     </property>
+     <property name="checkable">
+      <bool>true</bool>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QWidget" name="m_pWidgetAdvanced">
+     <layout class="QVBoxLayout">
+      <property name="spacing">
+       <number>12</number>
+      </property>
+      <property name="leftMargin">
+       <number>0</number>
+      </property>
+      <property name="topMargin">
+       <number>0</number>
+      </property>
+      <property name="rightMargin">
+       <number>0</number>
+      </property>
+      <property name="bottomMargin">
+       <number>0</number>
+      </property>
+      <item>
+       <widget class="QGroupBox" name="m_pGroupAliases">
+        <property name="title">
+         <string>별칭</string>
+        </property>
+        <layout class="QGridLayout">
+         <item row="0" column="0" colspan="2">
+          <widget class="QLabel" name="m_pLabelAliasesHelp">
+           <property name="text">
+            <string>이 화면을 다른 이름으로도 알아보게 합니다. 보통은 비워 둡니다.</string>
+           </property>
+           <property name="wordWrap">
+            <bool>true</bool>
+           </property>
+           <property name="secondary" stdset="0">
+            <bool>true</bool>
+           </property>
+          </widget>
+         </item>
+         <item row="1" column="0">
+          <widget class="QLineEdit" name="m_pLineEditAlias"/>
+         </item>
+         <item row="1" column="1">
+          <widget class="QPushButton" name="m_pButtonAddAlias">
+           <property name="enabled">
+            <bool>false</bool>
+           </property>
+           <property name="text">
+            <string>추가</string>
+           </property>
+          </widget>
+         </item>
+         <item row="2" column="0" rowspan="2">
+          <widget class="QListWidget" name="m_pListAliases">
+           <property name="maximumSize">
+            <size>
+             <width>16777215</width>
+             <height>80</height>
+            </size>
+           </property>
+           <property name="selectionMode">
+            <enum>QAbstractItemView::ExtendedSelection</enum>
+           </property>
+          </widget>
+         </item>
+         <item row="2" column="1">
+          <widget class="QPushButton" name="m_pButtonRemoveAlias">
+           <property name="enabled">
+            <bool>false</bool>
+           </property>
+           <property name="text">
+            <string>삭제</string>
+           </property>
+          </widget>
+         </item>
+         <item row="3" column="1">
+          <spacer>
+           <property name="orientation">
+            <enum>Qt::Vertical</enum>
+           </property>
+           <property name="sizeHint" stdset="0">
+            <size>
+             <width>20</width>
+             <height>20</height>
+            </size>
+           </property>
+          </spacer>
+         </item>
+        </layout>
+       </widget>
+      </item>
+      <item>
+       <widget class="QGroupBox" name="m_pGroupFixes">
+        <property name="title">
+         <string>문제 해결</string>
+        </property>
+        <layout class="QGridLayout">
+         <item row="0" column="0" colspan="2">
+          <widget class="QLabel" name="m_pLabelFixesHelp">
+           <property name="text">
+            <string>키가 이상하게 동작할 때만 켜세요. 보통은 모두 끈 상태로 둡니다.</string>
+           </property>
+           <property name="wordWrap">
+            <bool>true</bool>
+           </property>
+           <property name="secondary" stdset="0">
+            <bool>true</bool>
+           </property>
+          </widget>
+         </item>
+         <item row="1" column="0">
+          <widget class="QCheckBox" name="m_pCheckBoxCapsLock">
+           <property name="text">
+            <string>Caps Lock 보정</string>
+           </property>
+           <property name="toolTip">
+            <string>Caps Lock이 눌린 채로 남거나 두 번 눌러야 바뀔 때 켭니다.</string>
+           </property>
+          </widget>
+         </item>
+         <item row="1" column="1">
+          <widget class="QCheckBox" name="m_pCheckBoxNumLock">
+           <property name="text">
+            <string>Num Lock 보정</string>
+           </property>
+           <property name="toolTip">
+            <string>Num Lock이 눌린 채로 남거나 두 번 눌러야 바뀔 때 켭니다.</string>
+           </property>
+          </widget>
+         </item>
+         <item row="2" column="0">
+          <widget class="QCheckBox" name="m_pCheckBoxScrollLock">
+           <property name="text">
+            <string>Scroll Lock 보정</string>
+           </property>
+           <property name="toolTip">
+            <string>Scroll Lock이 눌린 채로 남거나 두 번 눌러야 바뀔 때 켭니다.</string>
+           </property>
+          </widget>
+         </item>
+         <item row="2" column="1">
+          <widget class="QCheckBox" name="m_pCheckBoxPreserveFocus">
+           <property name="text">
+            <string>창 포커스 유지 (리눅스)</string>
+           </property>
+           <property name="toolTip">
+            <string>리눅스 화면에서 마우스가 들어올 때 창 포커스가 바뀌는 문제가 있을 때 켭니다.</string>
+           </property>
+          </widget>
+         </item>
+         <item row="3" column="0" colspan="2">
+          <widget class="QCheckBox" name="m_pCheckBoxXTest">
+           <property name="text">
+            <string>XTest 보정 (리눅스 Xinerama)</string>
+           </property>
+           <property name="toolTip">
+            <string>리눅스에서 여러 모니터(Xinerama)를 쓸 때 마우스 위치가 어긋나면 켭니다.</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </widget>
+      </item>
+     </layout>
     </widget>
    </item>
    <item>
@@ -499,7 +363,7 @@
      <property name="sizeHint" stdset="0">
       <size>
        <width>20</width>
-       <height>40</height>
+       <height>0</height>
       </size>
      </property>
     </spacer>
@@ -516,6 +380,10 @@
    </item>
   </layout>
  </widget>
+ <tabstops>
+  <tabstop>m_pLineEditName</tabstop>
+  <tabstop>m_pButtonKeyboardSettings</tabstop>
+ </tabstops>
  <resources/>
  <connections>
   <connection>
@@ -523,32 +391,12 @@
    <signal>accepted()</signal>
    <receiver>ScreenSettingsDialog</receiver>
    <slot>accept()</slot>
-   <hints>
-    <hint type="sourcelabel">
-     <x>222</x>
-     <y>502</y>
-    </hint>
-    <hint type="destinationlabel">
-     <x>157</x>
-     <y>274</y>
-    </hint>
-   </hints>
   </connection>
   <connection>
    <sender>m_pButtonBox</sender>
    <signal>rejected()</signal>
    <receiver>ScreenSettingsDialog</receiver>
    <slot>reject()</slot>
-   <hints>
-    <hint type="sourcelabel">
-     <x>290</x>
-     <y>508</y>
-    </hint>
-    <hint type="destinationlabel">
-     <x>286</x>
-     <y>274</y>
-    </hint>
-   </hints>
   </connection>
  </connections>
 </ui>

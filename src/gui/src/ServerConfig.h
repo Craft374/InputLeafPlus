@@ -81,6 +81,9 @@ class ServerConfig : public BaseConfig
         QVariantMap toVariantMap();
         bool fromVariantMap(const QVariantMap& map, QString* error = nullptr);
         bool hasScreen(const QString& name) const;
+        // Exchanges the modifier key mappings of two screens (name or alias) when `a` remaps any
+        // modifier; no-op if one is missing.
+        void swapModifiers(const QString& a, const QString& b);
 
     protected:
         QSettings& settings() { return *m_pSettings; }

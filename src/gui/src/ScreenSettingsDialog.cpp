@@ -25,6 +25,7 @@
 #include <QtCore>
 #include <QtGui>
 #include <QMessageBox>
+#include <QPushButton>
 
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
 static const QRegularExpression ValidScreenName("[a-z0-9\\._-]{0,255}",
@@ -55,6 +56,8 @@ ScreenSettingsDialog::ScreenSettingsDialog(QWidget* parent, Screen* pScreen) :
     m_KeyMappings(pScreen->keyMappings())
 {
     ui_->setupUi(this);
+    ui_->m_pButtonBox->button(QDialogButtonBox::Ok)->setText(tr("확인"));
+    ui_->m_pButtonBox->button(QDialogButtonBox::Cancel)->setText(tr("취소"));
 
     ui_->m_pLineEditName->setText(check_name_param(m_pScreen->name()));
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
@@ -73,11 +76,11 @@ ScreenSettingsDialog::ScreenSettingsDialog(QWidget* parent, Screen* pScreen) :
     for (int i = 0; i < m_pScreen->aliases().count(); i++)
         new QListWidgetItem(m_pScreen->aliases()[i], ui_->m_pListAliases);
 
-    ui_->m_pComboBoxShift->setCurrentIndex(static_cast<int>(m_pScreen->modifier(Screen::Modifier::Shift)));
-    ui_->m_pComboBoxCtrl->setCurrentIndex(static_cast<int>(m_pScreen->modifier(Screen::Modifier::Ctrl)));
-    ui_->m_pComboBoxAlt->setCurrentIndex(static_cast<int>(m_pScreen->modifier(Screen::Modifier::Alt)));
-    ui_->m_pComboBoxMeta->setCurrentIndex(static_cast<int>(m_pScreen->modifier(Screen::Modifier::Meta)));
-    ui_->m_pComboBoxSuper->setCurrentIndex(static_cast<int>(m_pScreen->modifier(Screen::Modifier::Super)));
+    for (auto m : {Screen::Modifier::Shift, Screen::Modifier::Ctrl, Screen::Modifier::Alt,
+                   Screen::Modifier::Meta, Screen::Modifier::Super}) {
+        m_Modifiers.append(m_pScreen->modifier(m));
+    }
+    ui_->m_pLabelKeyboardSummary->setText(KeyboardSettingsDialog::summary(m_Modifiers));
 
     ui_->m_pCheckBoxCornerTopLeft->setChecked(m_pScreen->switchCorner(Screen::SwitchCorner::TopLeft));
     ui_->m_pCheckBoxCornerTopRight->setChecked(m_pScreen->switchCorner(Screen::SwitchCorner::TopRight));
@@ -91,6 +94,16 @@ ScreenSettingsDialog::ScreenSettingsDialog(QWidget* parent, Screen* pScreen) :
     ui_->m_pCheckBoxXTest->setChecked(m_pScreen->fix(Screen::Fix::XTest));
     ui_->m_pCheckBoxPreserveFocus->setChecked(m_pScreen->fix(Screen::Fix::PreserveFocus));
     ui_->m_pCheckBoxReverseScroll->setChecked(m_pScreen->reverseScroll());
+
+    // rarely needed; open it only when something in it is already in use.
+    const bool advancedUsed = ui_->m_pListAliases->count() > 0 ||
+        m_pScreen->fixes().contains(true);
+    ui_->m_pWidgetAdvanced->setVisible(advancedUsed);
+    ui_->m_pButtonAdvanced->setChecked(advancedUsed);
+    connect(ui_->m_pButtonAdvanced, &QPushButton::toggled, this, [this](bool on) {
+        ui_->m_pWidgetAdvanced->setVisible(on);
+        adjustSize();
+    });
 }
 
 void ScreenSettingsDialog::accept()
@@ -98,9 +111,8 @@ void ScreenSettingsDialog::accept()
     if (ui_->m_pLineEditName->text().isEmpty())
     {
         QMessageBox::warning(
-            this, tr("Screen name is empty"),
-            tr("The screen name cannot be empty. "
-               "Please either fill in a name or cancel the dialog."));
+            this, tr("화면 이름 없음"),
+            tr("화면 이름을 입력하거나 취소를 누르세요."));
         return;
     }
 
@@ -109,9 +121,9 @@ void ScreenSettingsDialog::accept()
         if (ui_->m_pListAliases->item(i)->text() == ui_->m_pLineEditName->text())
         {
             QMessageBox::warning(
-                this, tr("Screen name matches alias"),
-                tr("The screen name cannot be the same as an alias. "
-                   "Please either remove the alias or change the screen name."));
+                this, tr("화면 이름과 별칭이 같음"),
+                tr("화면 이름과 같은 별칭은 쓸 수 없습니다. "
+                   "별칭을 지우거나 화면 이름을 바꾸세요."));
             return;
         }
     }
@@ -125,16 +137,9 @@ void ScreenSettingsDialog::accept()
         m_pScreen->addAlias(alias);
     }
 
-    m_pScreen->setModifier(Screen::Modifier::Shift,
-                           static_cast<Screen::Modifier>(ui_->m_pComboBoxShift->currentIndex()));
-    m_pScreen->setModifier(Screen::Modifier::Ctrl,
-                           static_cast<Screen::Modifier>(ui_->m_pComboBoxCtrl->currentIndex()));
-    m_pScreen->setModifier(Screen::Modifier::Alt,
-                           static_cast<Screen::Modifier>(ui_->m_pComboBoxAlt->currentIndex()));
-    m_pScreen->setModifier(Screen::Modifier::Meta,
-                           static_cast<Screen::Modifier>(ui_->m_pComboBoxMeta->currentIndex()));
-    m_pScreen->setModifier(Screen::Modifier::Super,
-                           static_cast<Screen::Modifier>(ui_->m_pComboBoxSuper->currentIndex()));
+    for (int i = 0; i < m_Modifiers.size(); ++i) {
+        m_pScreen->setModifier(static_cast<Screen::Modifier>(i), m_Modifiers[i]);
+    }
     m_pScreen->keyMappings() = m_KeyMappings;
 
     m_pScreen->setSwitchCorner(Screen::SwitchCorner::TopLeft, ui_->m_pCheckBoxCornerTopLeft->isChecked());
@@ -182,25 +187,14 @@ void ScreenSettingsDialog::on_m_pListAliases_itemSelectionChanged()
 
 void ScreenSettingsDialog::on_m_pButtonKeyboardSettings_clicked()
 {
-    const QList<Screen::Modifier> modifiers = {
-        static_cast<Screen::Modifier>(ui_->m_pComboBoxShift->currentIndex()),
-        static_cast<Screen::Modifier>(ui_->m_pComboBoxCtrl->currentIndex()),
-        static_cast<Screen::Modifier>(ui_->m_pComboBoxAlt->currentIndex()),
-        static_cast<Screen::Modifier>(ui_->m_pComboBoxMeta->currentIndex()),
-        static_cast<Screen::Modifier>(ui_->m_pComboBoxSuper->currentIndex())
-    };
-    KeyboardSettingsDialog dialog(this, modifiers, m_KeyMappings);
+    KeyboardSettingsDialog dialog(this, m_Modifiers, m_KeyMappings);
     if (dialog.exec() != QDialog::Accepted) {
         return;
     }
 
-    const auto& updated = dialog.modifiers();
-    ui_->m_pComboBoxShift->setCurrentIndex(static_cast<int>(updated[0]));
-    ui_->m_pComboBoxCtrl->setCurrentIndex(static_cast<int>(updated[1]));
-    ui_->m_pComboBoxAlt->setCurrentIndex(static_cast<int>(updated[2]));
-    ui_->m_pComboBoxMeta->setCurrentIndex(static_cast<int>(updated[3]));
-    ui_->m_pComboBoxSuper->setCurrentIndex(static_cast<int>(updated[4]));
+    m_Modifiers = dialog.modifiers();
     m_KeyMappings = dialog.keyMappings();
+    ui_->m_pLabelKeyboardSummary->setText(KeyboardSettingsDialog::summary(m_Modifiers));
 }
 
 ScreenSettingsDialog::~ScreenSettingsDialog() = default;

@@ -95,6 +95,9 @@ int main(int argc, char* argv[])
 
     QInputLeapApplication app(argc, argv);
     QGuiApplication::setApplicationDisplayName(QStringLiteral("InputLeafPlus"));
+    if (QFile qss(QStringLiteral(":/res/style.qss")); qss.open(QIODevice::ReadOnly)) {
+        app.setStyleSheet(QString::fromUtf8(qss.readAll()));
+    }
 
 #if QT_VERSION >= QT_VERSION_CHECK(5, 15, 0)
     app.setDesktopFileName(QStringLiteral("io.github.input_leap.input-leap"));

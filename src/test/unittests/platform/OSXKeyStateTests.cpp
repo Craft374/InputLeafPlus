@@ -129,4 +129,20 @@ TEST(OSXKeyStateTests, mapKeyFromEvent_printableKey)
     EXPECT_NE(kKeyNone, ids.front());
 }
 
+TEST(OSXKeyStateTests, isIgnoredKey_clientOwnsCapsLock)
+{
+    // expose the protected check; fakeKeyDown would flip the real lock.
+    struct TestKeyState : OSXKeyState {
+        using OSXKeyState::OSXKeyState;
+        using OSXKeyState::isIgnoredKey;
+    };
+    inputleap::KeyMap keyMap;
+    MockEventQueue eventQueue;
+    TestKeyState keyState(&eventQueue, keyMap);
+
+    EXPECT_FALSE(keyState.isIgnoredKey(kKeyCapsLock, 0));
+    EXPECT_TRUE(keyState.isIgnoredKey(kKeyNumLock, 0));
+    EXPECT_TRUE(keyState.isIgnoredKey(kKeyScrollLock, 0));
+}
+
 } // namespace inputleap

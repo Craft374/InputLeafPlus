@@ -59,6 +59,22 @@ TEST(GenericArgsParsingTests, parseGenericArgs_logLevelCmd_setLogLevel)
     EXPECT_EQ(a.size(), 0); // all args consumed
 }
 
+TEST(GenericArgsParsingTests, parseGenericArgs_logCategoriesCmd_saveLogCategories)
+{
+    const int argc = 3;
+    const char* kCmd[argc] = { "stub", "--log-categories", "keyboard,network" };
+    Argv a(argc, kCmd);
+
+    ArgParser argParser(nullptr);
+    ArgsBase argsBase;
+    argParser.setArgsBase(argsBase);
+
+    argParser.parseGenericArgs(a);
+
+    EXPECT_EQ("keyboard,network", argsBase.m_logCategories);
+    EXPECT_EQ(a.size(), 0); // all args consumed
+}
+
 TEST(GenericArgsParsingTests, parseGenericArgs_logFileCmd_saveLogFilename)
 {
     const int argc = 3;

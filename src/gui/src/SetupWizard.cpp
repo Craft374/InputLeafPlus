@@ -64,7 +64,7 @@ SetupWizard::~SetupWizard() = default;
 bool SetupWizard::validateCurrentPage()
 {
     QMessageBox message;
-    message.setWindowTitle(tr("Setup InputLeafPlus"));
+    message.setWindowTitle(QStringLiteral("InputLeafPlus 설정"));
     message.setIcon(QMessageBox::Information);
 
     if (currentPage() == ui_->m_pNodePage)
@@ -74,7 +74,7 @@ bool SetupWizard::validateCurrentPage()
 
         if (!result)
         {
-            message.setText(tr("Please select an option."));
+            message.setText(QStringLiteral("서버나 클라이언트 중 하나를 선택하세요."));
             message.exec();
             return false;
         }

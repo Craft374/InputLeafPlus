@@ -24,6 +24,7 @@
 #include "common/common.h"
 
 #include <stdarg.h>
+#include <atomic>
 #include <list>
 #include <mutex>
 
@@ -96,6 +97,13 @@ public:
     //! Set the minimum priority filter (by ordinal).
     void setFilter(int);
 
+    //! Let verbose (up to DEBUG2) messages of these categories through
+    /*!
+    \c mask is a bitwise or of \c ECategory values (see parseCategories()).
+    0 disables categories.
+    */
+    void setCategories(unsigned mask) { m_categories = mask; }
+
     //@}
     //! @name accessors
     //@{
@@ -123,6 +131,16 @@ public:
     //! Get the singleton instance of the log
     static Log* getInstance();
 
+    enum ECategory : unsigned {
+        kKeyboard = 1, kMouse = 2, kClipboard = 4, kNetwork = 8, kScreen = 16
+    };
+
+    //! Parse "keyboard,mouse,clipboard,network,screen" (unknown names are ignored)
+    static unsigned parseCategories(const char* list);
+
+    //! Categories a message from source \c file at \c priority belongs to
+    static unsigned categoriesForFile(const char* file, int priority);
+
     //! Get the console filter level (messages above this are not sent to console).
     int getConsoleMaxLevel() const { return kDEBUG2; }
 
@@ -140,6 +158,7 @@ private:
     OutputterList m_outputters;
     OutputterList m_alwaysOutputters;
     int m_maxPriority;
+    std::atomic<unsigned> m_categories{0};
 };
 
 /*!
@@ -154,16 +173,14 @@ replaced by one of enumerants in \c Log::ELevel without the leading
 not be filtered and is never prefixed by the filename and line number.
 
 If \c NOLOGGING is defined during the build then this macro expands to
-nothing.  If \c NDEBUG is defined during the build then it expands to a
-call to Log::print.  Otherwise it expands to a call to Log::printt,
-which includes the filename and line number.
+nothing.  Otherwise it expands to a call to Log::print with the filename
+and line number;  they are appended to the message only without \c NDEBUG.
 */
 
 #if defined(NOLOGGING)
 #define LOG(...) do { } while(0)
-#elif defined(NDEBUG)
-#define LOG(pri_, ...) CLOG->print(pri_, nullptr, 0, __VA_ARGS__)
 #else
+// file is always passed so log categories can match it; it is printed only without NDEBUG
 #define LOG(pri_, ...) CLOG->print(pri_, __FILE__, __LINE__, __VA_ARGS__)
 #endif
 

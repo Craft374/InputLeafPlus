@@ -120,6 +120,9 @@ class AppConfig: public QObject
         const QString& peerPairingCode() const;
         void setPeerPairingCode(const QString& code);
         const QString& peerAddress() const;
+        // comma list of verbose log categories (keyboard,mouse,clipboard,network,screen); empty = none
+        const QString& logCategories() const;
+        void setLogCategories(const QString& categories);
         void setPeerAddress(const QString& address);
 
         void saveSettings();
@@ -168,6 +171,7 @@ protected:
         int m_PeerLinkPort = 24802;
         QString m_PeerPairingCode;
         QString m_PeerAddress;
+        QString m_LogCategories;
 
         static const char server_name_[];
         static const char client_name_[];

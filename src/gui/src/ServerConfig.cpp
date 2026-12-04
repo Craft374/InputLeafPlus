@@ -494,6 +494,31 @@ bool ServerConfig::hasScreen(const QString& name) const
     return false;
 }
 
+void ServerConfig::swapModifiers(const QString& a, const QString& b)
+{
+    Screen* first = nullptr;
+    Screen* second = nullptr;
+    for (Screen& s : m_Screens) {
+        if (s.isNull())
+            continue;
+        if (!first && (s.name() == a || s.aliases().contains(a)))
+            first = &s;
+        else if (!second && (s.name() == b || s.aliases().contains(b)))
+            second = &s;
+    }
+    if (!first || !second)
+        return;
+    // only when `a` (the new server) still carries a mapping: layouts swapped by older builds
+    // already have it on the right screen, and swapping those would put it on the wrong one
+    for (int i = 0; i < first->modifiers().size(); i++) {
+        const auto m = static_cast<Modifier>(i);
+        if (first->modifier(m) != m) {
+            std::swap(first->modifiers(), second->modifiers());
+            return;
+        }
+    }
+}
+
 QVariantMap ServerConfig::toVariantMap()
 {
     saveSettings();

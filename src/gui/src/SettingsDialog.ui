@@ -6,567 +6,999 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>400</width>
-    <height>0</height>
+    <width>720</width>
+    <height>520</height>
    </rect>
   </property>
   <property name="windowTitle">
-   <string>Settings</string>
+   <string>설정</string>
   </property>
-  <layout class="QVBoxLayout" name="verticalLayout">
+  <layout class="QVBoxLayout" name="dialogLayout">
+   <property name="spacing">
+    <number>12</number>
+   </property>
+   <property name="leftMargin">
+    <number>20</number>
+   </property>
+   <property name="topMargin">
+    <number>20</number>
+   </property>
+   <property name="rightMargin">
+    <number>20</number>
+   </property>
+   <property name="bottomMargin">
+    <number>20</number>
+   </property>
    <item>
-    <widget class="QScrollArea" name="m_pScrollArea">
-     <property name="frameShape">
-      <enum>QFrame::NoFrame</enum>
+    <layout class="QHBoxLayout" name="bodyLayout">
+     <property name="spacing">
+      <number>20</number>
      </property>
-     <property name="widgetResizable">
-      <bool>true</bool>
-     </property>
-     <widget class="QWidget" name="m_pScrollContents">
-      <layout class="QVBoxLayout" name="contentsLayout">
-   <item>
-    <widget class="QGroupBox" name="m_pGroupGeneral">
-     <property name="enabled">
-      <bool>true</bool>
-     </property>
-     <property name="sizePolicy">
-      <sizepolicy hsizetype="Preferred" vsizetype="Preferred">
-       <horstretch>0</horstretch>
-       <verstretch>0</verstretch>
-      </sizepolicy>
-     </property>
-     <property name="title">
-      <string>General</string>
-     </property>
-     <layout class="QFormLayout" name="formLayout">
-      <property name="fieldGrowthPolicy">
-       <enum>QFormLayout::AllNonFixedFieldsGrow</enum>
-      </property>
-      <item row="0" column="0">
-       <widget class="QLabel" name="m_pLabel_27">
-        <property name="sizePolicy">
-         <sizepolicy hsizetype="Preferred" vsizetype="Preferred">
-          <horstretch>0</horstretch>
-          <verstretch>0</verstretch>
-         </sizepolicy>
-        </property>
-        <property name="minimumSize">
-         <size>
-          <width>75</width>
-          <height>0</height>
-         </size>
-        </property>
+     <item>
+      <widget class="QListWidget" name="sidebar">
+       <property name="minimumWidth">
+        <number>160</number>
+       </property>
+       <property name="maximumWidth">
+        <number>160</number>
+       </property>
+       <property name="horizontalScrollBarPolicy">
+        <enum>Qt::ScrollBarAlwaysOff</enum>
+       </property>
+       <item>
         <property name="text">
-         <string>&amp;Language:</string>
+         <string>일반</string>
         </property>
-        <property name="buddy">
-         <cstring>m_pComboLanguage</cstring>
-        </property>
-       </widget>
-      </item>
-      <item row="0" column="1">
-       <widget class="QComboBox" name="m_pComboLanguage"/>
-      </item>
-      <item row="1" column="0">
-       <widget class="QLabel" name="m_pLabel_19">
-        <property name="minimumSize">
-         <size>
-          <width>75</width>
-          <height>0</height>
-         </size>
-        </property>
+       </item>
+       <item>
         <property name="text">
-         <string>Sc&amp;reen name:</string>
+         <string>맥 입력</string>
         </property>
-        <property name="buddy">
-         <cstring>m_pLineEditScreenName</cstring>
-        </property>
-       </widget>
-      </item>
-      <item row="1" column="1">
-       <widget class="QLineEdit" name="m_pLineEditScreenName">
-        <property name="enabled">
-         <bool>true</bool>
-        </property>
-       </widget>
-      </item>
-      <item row="2" column="0">
-       <widget class="QLabel" name="m_pLabelElevate">
+       </item>
+       <item>
         <property name="text">
-         <string>Elevate</string>
+         <string>휴대폰 트랙패드</string>
         </property>
-       </widget>
-      </item>
-      <item row="2" column="1">
-       <widget class="QComboBox" name="m_pComboElevate">
-        <property name="toolTip">
-         <string>Specify when the InputLeafPlus service should run at an elevated privilege level</string>
+       </item>
+       <item>
+        <property name="text">
+         <string>갤럭시 탭</string>
         </property>
-        <property name="currentIndex">
-         <number>2</number>
+       </item>
+       <item>
+        <property name="text">
+         <string>PC 역할 교환</string>
         </property>
-        <item>
+       </item>
+       <item>
+        <property name="text">
+         <string>로그</string>
+        </property>
+       </item>
+       <item>
+        <property name="text">
+         <string>고급</string>
+        </property>
+       </item>
+      </widget>
+     </item>
+     <item>
+      <layout class="QVBoxLayout" name="pageLayout">
+       <property name="spacing">
+        <number>12</number>
+       </property>
+       <item>
+        <widget class="QLabel" name="pageTitle">
          <property name="text">
-          <string>As Needed</string>
+          <string>일반</string>
          </property>
-        </item>
-        <item>
-         <property name="text">
-          <string>Always</string>
-         </property>
-        </item>
-        <item>
-         <property name="text">
-          <string>Never</string>
-         </property>
-        </item>
-       </widget>
-      </item>
-      <item row="3" column="0" colspan="2">
-       <widget class="QCheckBox" name="m_pCheckBoxMinimizeToTray">
-        <property name="text">
-         <string>Minimize to System &amp;Tray</string>
-        </property>
-       </widget>
-      </item>
-      <item row="4" column="0" colspan="2">
-       <widget class="QCheckBox" name="m_pCheckBoxAutoHide">
-        <property name="text">
-         <string>&amp;Hide on startup</string>
-        </property>
-       </widget>
-      </item>
-      <item row="5" column="0" colspan="2">
-       <widget class="QCheckBox" name="m_pCheckBoxAutoStart">
-        <property name="text">
-         <string>Show Tray &amp;Icon upon App Start</string>
-        </property>
-       </widget>
-      </item>
-     </layout>
-    </widget>
-   </item>
-   <item>
-    <widget class="QGroupBox" name="m_pGroupMacInput">
-     <property name="title">
-      <string>Mac 서버 입력</string>
-     </property>
-     <layout class="QFormLayout" name="macInputLayout">
-      <item row="0" column="0">
-       <widget class="QLabel" name="m_pLabelLocalInputDevice">
-        <property name="text">
-         <string>Mac에서만 사용할 USB 입력 장치:</string>
-        </property>
-       </widget>
-      </item>
-      <item row="0" column="1">
-       <widget class="QListWidget" name="m_pListLocalInputDevices">
-        <property name="maximumHeight">
-         <number>96</number>
-        </property>
-       </widget>
-      </item>
-      <item row="1" column="0" colspan="2">
-       <widget class="QCheckBox" name="m_pCheckBoxMacMapFunctionKeys">
-        <property name="text">
-         <string>상단 기능 키를 Windows에서 F1~F12로 사용</string>
-        </property>
-       </widget>
-      </item>
-     </layout>
-    </widget>
-   </item>
-   <item>
-    <widget class="QGroupBox" name="m_pGroupPhone">
-     <property name="title">
-      <string>휴대폰 트랙패드</string>
-     </property>
-     <layout class="QFormLayout" name="phoneLayout">
-      <item row="0" column="0" colspan="2">
-       <widget class="QCheckBox" name="m_pCheckBoxPhoneEnabled">
-        <property name="text">
-         <string>사용</string>
-        </property>
-       </widget>
-      </item>
-      <item row="1" column="0">
-       <widget class="QLabel" name="m_pLabelPhonePort">
-        <property name="text">
-         <string>포트:</string>
-        </property>
-       </widget>
-      </item>
-      <item row="1" column="1">
-       <widget class="QSpinBox" name="m_pSpinBoxPhonePort">
-        <property name="minimum">
-         <number>1024</number>
-        </property>
-        <property name="maximum">
-         <number>65535</number>
-        </property>
-        <property name="value">
-         <number>24803</number>
-        </property>
-       </widget>
-      </item>
-      <item row="2" column="0">
-       <widget class="QLabel" name="m_pLabelPhonePin">
-        <property name="text">
-         <string>PIN (4~16자):</string>
-        </property>
-       </widget>
-      </item>
-      <item row="2" column="1">
-       <widget class="QLineEdit" name="m_pLineEditPhonePin">
-        <property name="maxLength">
-         <number>16</number>
-        </property>
-       </widget>
-      </item>
-      <item row="3" column="0">
-       <widget class="QLabel" name="m_pLabelPhoneUrlsTitle">
-        <property name="text">
-         <string>이 PC에서 접속할 주소:</string>
-        </property>
-       </widget>
-      </item>
-      <item row="3" column="1">
-       <widget class="QLabel" name="m_pLabelPhoneUrls">
-        <property name="text">
-         <string></string>
-        </property>
-        <property name="textInteractionFlags">
-         <set>Qt::TextSelectableByMouse</set>
-        </property>
-       </widget>
-      </item>
-      <item row="4" column="0" colspan="2">
-       <widget class="QLabel" name="m_pLabelPhoneHint">
-        <property name="text">
-         <string>휴대폰과 같은 와이파이에서 위 주소를 열고 PIN을 입력하세요. 서버 역할인 PC의 주소로 접속해야 반대편 PC까지 조작됩니다.</string>
-        </property>
-        <property name="wordWrap">
-         <bool>true</bool>
-        </property>
-       </widget>
-      </item>
-     </layout>
-    </widget>
-   </item>
-   <item>
-    <widget class="QGroupBox" name="m_pGroupTab">
-     <property name="title">
-      <string>갤럭시 탭 (덱스)</string>
-     </property>
-     <layout class="QFormLayout" name="tabLayout">
-      <item row="0" column="0" colspan="2">
-       <widget class="QCheckBox" name="m_pCheckBoxTabEnabled">
-        <property name="text">
-         <string>맥 키보드·마우스로 탭 조작</string>
-        </property>
-       </widget>
-      </item>
-      <item row="1" column="0">
-       <widget class="QLabel" name="m_pLabelTabAddress">
-        <property name="text">
-         <string>탭 주소 (IP:포트):</string>
-        </property>
-       </widget>
-      </item>
-      <item row="1" column="1">
-       <widget class="QLineEdit" name="m_pLineEditTabAddress">
-        <property name="placeholderText">
-         <string>192.168.0.9:44503</string>
-        </property>
-       </widget>
-      </item>
-      <item row="2" column="0">
-       <widget class="QLabel" name="m_pLabelTabSpeed">
-        <property name="text">
-         <string>탭 마우스 속도:</string>
-        </property>
-       </widget>
-      </item>
-      <item row="2" column="1">
-       <widget class="QSpinBox" name="m_pSpinBoxTabSpeed">
-        <property name="suffix">
-         <string>%</string>
-        </property>
-        <property name="minimum">
-         <number>25</number>
-        </property>
-        <property name="maximum">
-         <number>400</number>
-        </property>
-        <property name="singleStep">
-         <number>10</number>
-        </property>
-        <property name="value">
-         <number>100</number>
-        </property>
-       </widget>
-      </item>
-      <item row="3" column="0" colspan="2">
-       <widget class="QLabel" name="m_pLabelTabHint">
-        <property name="text">
-         <string>탭의 개발자 옵션 → 무선 디버깅을 켜고, 그 화면의 'IP 주소 및 포트'를 입력하세요 (맥과 한 번 페어링돼 있어야 합니다). 탭을 재부팅하거나 무선 디버깅을 다시 켜면 포트가 바뀝니다. 화면 배치에 GalaxyTab 화면이 자동으로 추가되며 위치는 옮길 수 있습니다. 연결된 동안 탭의 '포인터 정밀도 향상'은 꺼지고, 클립보드는 공유되지 않습니다. Caps Lock과 오른쪽 ⌘는 탭에서 한/영 전환입니다.</string>
-        </property>
-        <property name="wordWrap">
-         <bool>true</bool>
-        </property>
-       </widget>
-      </item>
-     </layout>
-    </widget>
-   </item>
-   <item>
-    <widget class="QGroupBox" name="m_pGroupPeer">
-     <property name="title">
-      <string>PC 간 역할 교환</string>
-     </property>
-     <layout class="QFormLayout" name="peerLayout">
-      <item row="0" column="0" colspan="2">
-       <widget class="QCheckBox" name="m_pCheckBoxPeerEnabled">
-        <property name="text">
-         <string>사용</string>
-        </property>
-       </widget>
-      </item>
-      <item row="1" column="0">
-       <widget class="QLabel" name="m_pLabelPeerPort">
-        <property name="text">
-         <string>포트:</string>
-        </property>
-       </widget>
-      </item>
-      <item row="1" column="1">
-       <widget class="QSpinBox" name="m_pSpinBoxPeerPort">
-        <property name="minimum">
-         <number>1024</number>
-        </property>
-        <property name="maximum">
-         <number>65535</number>
-        </property>
-        <property name="value">
-         <number>24802</number>
-        </property>
-       </widget>
-      </item>
-      <item row="2" column="0">
-       <widget class="QLabel" name="m_pLabelPeerCode">
-        <property name="text">
-         <string>페어링 코드:</string>
-        </property>
-       </widget>
-      </item>
-      <item row="2" column="1">
-       <layout class="QHBoxLayout" name="peerCodeLayout">
-        <item>
-         <widget class="QLineEdit" name="m_pLineEditPeerCode"/>
-        </item>
-        <item>
-         <widget class="QPushButton" name="m_pButtonPeerNewCode">
-          <property name="text">
-           <string>새 코드 만들기</string>
-          </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QStackedWidget" name="m_pStack">
+         <widget class="QWidget" name="m_pPageGeneral">
+          <layout class="QVBoxLayout" name="generalPageLayout">
+           <property name="spacing">
+            <number>12</number>
+           </property>
+           <property name="leftMargin">
+            <number>0</number>
+           </property>
+           <property name="topMargin">
+            <number>0</number>
+           </property>
+           <property name="rightMargin">
+            <number>0</number>
+           </property>
+           <property name="bottomMargin">
+            <number>0</number>
+           </property>
+           <item>
+            <widget class="QFrame" name="card_general">
+             <layout class="QFormLayout" name="generalLayout">
+              <property name="fieldGrowthPolicy">
+               <enum>QFormLayout::AllNonFixedFieldsGrow</enum>
+              </property>
+              <property name="horizontalSpacing">
+               <number>12</number>
+              </property>
+              <property name="verticalSpacing">
+               <number>8</number>
+              </property>
+              <item row="0" column="0">
+               <widget class="QLabel" name="m_pLabel_19">
+                <property name="text">
+                 <string>이 PC의 이름:</string>
+                </property>
+                <property name="buddy">
+                 <cstring>m_pLineEditScreenName</cstring>
+                </property>
+               </widget>
+              </item>
+              <item row="0" column="1">
+               <widget class="QLineEdit" name="m_pLineEditScreenName"/>
+              </item>
+              <item row="1" column="1">
+               <widget class="QLabel" name="m_pLabelScreenNameHint">
+                <property name="secondary" stdset="0">
+                 <bool>true</bool>
+                </property>
+                <property name="text">
+                 <string>화면 배치에서 이 PC를 구분하는 이름입니다. 두 PC의 이름이 서로 달라야 합니다.</string>
+                </property>
+                <property name="wordWrap">
+                 <bool>true</bool>
+                </property>
+               </widget>
+              </item>
+              <item row="2" column="0">
+               <widget class="QLabel" name="m_pLabel_27">
+                <property name="text">
+                 <string>언어:</string>
+                </property>
+               </widget>
+              </item>
+              <item row="2" column="1">
+               <widget class="QComboBox" name="m_pComboLanguage"/>
+              </item>
+             </layout>
+            </widget>
+           </item>
+           <item>
+            <widget class="QFrame" name="card_tray">
+             <layout class="QVBoxLayout" name="trayLayout">
+              <property name="spacing">
+               <number>8</number>
+              </property>
+              <item>
+               <widget class="QCheckBox" name="m_pCheckBoxMinimizeToTray">
+                <property name="text">
+                 <string>시스템 트레이로 최소화</string>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <widget class="QCheckBox" name="m_pCheckBoxAutoHide">
+                <property name="text">
+                 <string>시작할 때 창 숨기기</string>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <widget class="QCheckBox" name="m_pCheckBoxAutoStart">
+                <property name="text">
+                 <string>프로그램 시작 시 트레이 아이콘 표시</string>
+                </property>
+               </widget>
+              </item>
+             </layout>
+            </widget>
+           </item>
+           <item>
+            <spacer name="generalSpacer">
+             <property name="orientation">
+              <enum>Qt::Vertical</enum>
+             </property>
+            </spacer>
+           </item>
+          </layout>
          </widget>
-        </item>
-       </layout>
-      </item>
-      <item row="3" column="0">
-       <widget class="QLabel" name="m_pLabelPeerAddress">
-        <property name="text">
-         <string>상대 PC 주소:</string>
-        </property>
-       </widget>
-      </item>
-      <item row="3" column="1">
-       <widget class="QLineEdit" name="m_pLineEditPeerAddress"/>
-      </item>
-      <item row="4" column="0" colspan="2">
-       <widget class="QLabel" name="m_pLabelPeerHint">
-        <property name="text">
-         <string>두 PC 모두 같은 코드(8자 이상)를 입력해야 합니다. 상대 PC 주소에는 상대 PC 메인 화면에 표시된 IP 주소(예: 192.168.0.12)를 입력하세요. 같은 와이파이에서 자동으로 찾아지면 비워 둬도 되고, 역할을 바꾼 뒤에는 자동으로 기억합니다.</string>
-        </property>
-        <property name="wordWrap">
-         <bool>true</bool>
-        </property>
-       </widget>
-      </item>
-     </layout>
-    </widget>
-   </item>
-   <item>
-    <widget class="QGroupBox" name="m_pGroupNetworking">
-     <property name="title">
-      <string>Networking</string>
-     </property>
-     <layout class="QGridLayout" name="gridLayout_3">
-      <item row="1" column="0">
-       <widget class="QLabel" name="m_pLabel_21">
-        <property name="text">
-         <string>&amp;Address:</string>
-        </property>
-        <property name="buddy">
-         <cstring>m_pLineEditInterface</cstring>
-        </property>
-       </widget>
-      </item>
-      <item row="0" column="0">
-       <widget class="QLabel" name="m_pLabel_20">
-        <property name="text">
-         <string>P&amp;ort:</string>
-        </property>
-        <property name="buddy">
-         <cstring>m_pSpinBoxPort</cstring>
-        </property>
-       </widget>
-      </item>
-      <item row="0" column="1">
-       <widget class="QSpinBox" name="m_pSpinBoxPort">
-        <property name="enabled">
-         <bool>true</bool>
-        </property>
-        <property name="sizePolicy">
-         <sizepolicy hsizetype="MinimumExpanding" vsizetype="Fixed">
-          <horstretch>0</horstretch>
-          <verstretch>0</verstretch>
-         </sizepolicy>
-        </property>
-        <property name="maximum">
-         <number>65535</number>
-        </property>
-        <property name="value">
-         <number>24800</number>
-        </property>
-       </widget>
-      </item>
-      <item row="1" column="1">
-       <widget class="QLineEdit" name="m_pLineEditInterface">
-        <property name="enabled">
-         <bool>true</bool>
-        </property>
-       </widget>
-      </item>
-     </layout>
-    </widget>
-   </item>
-   <item>
-    <widget class="QGroupBox" name="m_pGroupLog">
-     <property name="sizePolicy">
-      <sizepolicy hsizetype="Preferred" vsizetype="Preferred">
-       <horstretch>0</horstretch>
-       <verstretch>0</verstretch>
-      </sizepolicy>
-     </property>
-     <property name="title">
-      <string>Logging</string>
-     </property>
-     <property name="alignment">
-      <set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignVCenter</set>
-     </property>
-     <property name="flat">
-      <bool>false</bool>
-     </property>
-     <layout class="QGridLayout" name="gridLayout_2">
-      <item row="1" column="0">
-       <widget class="QCheckBox" name="m_pCheckBoxLogToFile">
-        <property name="text">
-         <string>Log to file:</string>
-        </property>
-       </widget>
-      </item>
-      <item row="1" column="2">
-       <widget class="QPushButton" name="m_pButtonBrowseLog">
-        <property name="enabled">
-         <bool>false</bool>
-        </property>
-        <property name="text">
-         <string>Browse...</string>
-        </property>
-       </widget>
-      </item>
-      <item row="0" column="1" colspan="2">
-       <widget class="QComboBox" name="m_pComboLogLevel">
-        <item>
-         <property name="text">
-          <string>Error</string>
-         </property>
-        </item>
-        <item>
-         <property name="text">
-          <string>Warning</string>
-         </property>
-        </item>
-        <item>
-         <property name="text">
-          <string>Note</string>
-         </property>
-        </item>
-        <item>
-         <property name="text">
-          <string>Info</string>
-         </property>
-        </item>
-        <item>
-         <property name="text">
-          <string>Debug</string>
-         </property>
-        </item>
-        <item>
-         <property name="text">
-          <string>Debug1</string>
-         </property>
-        </item>
-        <item>
-         <property name="text">
-          <string>Debug2</string>
-         </property>
-        </item>
-       </widget>
-      </item>
-      <item row="0" column="0">
-       <widget class="QLabel" name="m_pLabel_3">
-        <property name="minimumSize">
-         <size>
-          <width>75</width>
-          <height>0</height>
-         </size>
-        </property>
-        <property name="text">
-         <string>&amp;Logging level:</string>
-        </property>
-        <property name="buddy">
-         <cstring>m_pComboLogLevel</cstring>
-        </property>
-       </widget>
-      </item>
-      <item row="1" column="1">
-       <widget class="QLineEdit" name="m_pLineEditLogFilename">
-        <property name="enabled">
-         <bool>false</bool>
-        </property>
-       </widget>
-      </item>
-     </layout>
-    </widget>
-   </item>
-   <item>
-    <spacer name="verticalSpacer">
-     <property name="orientation">
-      <enum>Qt::Vertical</enum>
-     </property>
-     <property name="sizeHint" stdset="0">
-      <size>
-       <width>20</width>
-       <height>40</height>
-      </size>
-     </property>
-    </spacer>
-   </item>
+         <widget class="QWidget" name="m_pPageMac">
+          <layout class="QVBoxLayout" name="macPageLayout">
+           <property name="spacing">
+            <number>12</number>
+           </property>
+           <property name="leftMargin">
+            <number>0</number>
+           </property>
+           <property name="topMargin">
+            <number>0</number>
+           </property>
+           <property name="rightMargin">
+            <number>0</number>
+           </property>
+           <property name="bottomMargin">
+            <number>0</number>
+           </property>
+           <item>
+            <widget class="QFrame" name="card_mac">
+             <layout class="QVBoxLayout" name="macInputLayout">
+              <property name="spacing">
+               <number>8</number>
+              </property>
+              <item>
+               <widget class="QLabel" name="m_pLabelLocalInputDevice">
+                <property name="text">
+                 <string>맥에서만 사용할 USB 입력 장치</string>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <widget class="QListWidget" name="m_pListLocalInputDevices">
+                <property name="maximumHeight">
+                 <number>120</number>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <widget class="QLabel" name="m_pLabelLocalInputHint">
+                <property name="secondary" stdset="0">
+                 <bool>true</bool>
+                </property>
+                <property name="text">
+                 <string>체크한 장치는 다른 PC로 넘어가지 않고 맥에서만 동작합니다.</string>
+                </property>
+                <property name="wordWrap">
+                 <bool>true</bool>
+                </property>
+               </widget>
+              </item>
+             </layout>
+            </widget>
+           </item>
+           <item>
+            <widget class="QFrame" name="card_macKeys">
+             <layout class="QVBoxLayout" name="macKeysLayout">
+              <property name="spacing">
+               <number>8</number>
+              </property>
+              <item>
+               <widget class="QCheckBox" name="m_pCheckBoxMacMapFunctionKeys">
+                <property name="text">
+                 <string>상단 기능 키를 Windows에서 F1~F12로 사용</string>
+                </property>
+               </widget>
+              </item>
+             </layout>
+            </widget>
+           </item>
+           <item>
+            <spacer name="macSpacer">
+             <property name="orientation">
+              <enum>Qt::Vertical</enum>
+             </property>
+            </spacer>
+           </item>
+          </layout>
+         </widget>
+         <widget class="QWidget" name="m_pPagePhone">
+          <layout class="QVBoxLayout" name="phonePageLayout">
+           <property name="spacing">
+            <number>12</number>
+           </property>
+           <property name="leftMargin">
+            <number>0</number>
+           </property>
+           <property name="topMargin">
+            <number>0</number>
+           </property>
+           <property name="rightMargin">
+            <number>0</number>
+           </property>
+           <property name="bottomMargin">
+            <number>0</number>
+           </property>
+           <item>
+            <widget class="QFrame" name="card_phone">
+             <layout class="QFormLayout" name="phoneLayout">
+              <property name="fieldGrowthPolicy">
+               <enum>QFormLayout::AllNonFixedFieldsGrow</enum>
+              </property>
+              <property name="horizontalSpacing">
+               <number>12</number>
+              </property>
+              <property name="verticalSpacing">
+               <number>8</number>
+              </property>
+              <item row="0" column="0" colspan="2">
+               <widget class="QCheckBox" name="m_pCheckBoxPhoneEnabled">
+                <property name="text">
+                 <string>휴대폰을 트랙패드로 사용</string>
+                </property>
+               </widget>
+              </item>
+              <item row="1" column="0">
+               <widget class="QLabel" name="m_pLabelPhonePin">
+                <property name="text">
+                 <string>PIN (4~16자):</string>
+                </property>
+               </widget>
+              </item>
+              <item row="1" column="1">
+               <widget class="QLineEdit" name="m_pLineEditPhonePin">
+                <property name="maxLength">
+                 <number>16</number>
+                </property>
+               </widget>
+              </item>
+              <item row="2" column="0">
+               <widget class="QLabel" name="m_pLabelPhoneUrlsTitle">
+                <property name="text">
+                 <string>휴대폰에서 열 주소:</string>
+                </property>
+               </widget>
+              </item>
+              <item row="2" column="1">
+               <widget class="QLabel" name="m_pLabelPhoneUrls">
+                <property name="textInteractionFlags">
+                 <set>Qt::TextSelectableByMouse</set>
+                </property>
+               </widget>
+              </item>
+             </layout>
+            </widget>
+           </item>
+           <item>
+            <widget class="QLabel" name="m_pLabelPhoneHint">
+             <property name="secondary" stdset="0">
+              <bool>true</bool>
+             </property>
+             <property name="text">
+              <string>휴대폰과 같은 와이파이에서 위 주소를 열고 PIN을 입력하세요. 서버 역할인 PC의 주소로 접속해야 반대편 PC까지 조작됩니다.</string>
+             </property>
+             <property name="wordWrap">
+              <bool>true</bool>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <spacer name="phoneSpacer">
+             <property name="orientation">
+              <enum>Qt::Vertical</enum>
+             </property>
+            </spacer>
+           </item>
+          </layout>
+         </widget>
+         <widget class="QWidget" name="m_pPageTab">
+          <layout class="QVBoxLayout" name="tabPageLayout">
+           <property name="spacing">
+            <number>12</number>
+           </property>
+           <property name="leftMargin">
+            <number>0</number>
+           </property>
+           <property name="topMargin">
+            <number>0</number>
+           </property>
+           <property name="rightMargin">
+            <number>0</number>
+           </property>
+           <property name="bottomMargin">
+            <number>0</number>
+           </property>
+           <item>
+            <widget class="QFrame" name="card_tab">
+             <layout class="QFormLayout" name="tabLayout">
+              <property name="fieldGrowthPolicy">
+               <enum>QFormLayout::AllNonFixedFieldsGrow</enum>
+              </property>
+              <property name="horizontalSpacing">
+               <number>12</number>
+              </property>
+              <property name="verticalSpacing">
+               <number>8</number>
+              </property>
+              <item row="0" column="0" colspan="2">
+               <widget class="QCheckBox" name="m_pCheckBoxTabEnabled">
+                <property name="text">
+                 <string>맥 키보드·마우스로 탭 조작</string>
+                </property>
+               </widget>
+              </item>
+              <item row="1" column="0">
+               <widget class="QLabel" name="m_pLabelTabAddress">
+                <property name="text">
+                 <string>탭 주소 (IP:포트):</string>
+                </property>
+               </widget>
+              </item>
+              <item row="1" column="1">
+               <widget class="QLineEdit" name="m_pLineEditTabAddress">
+                <property name="placeholderText">
+                 <string>192.168.0.9:44503</string>
+                </property>
+               </widget>
+              </item>
+              <item row="2" column="0">
+               <widget class="QLabel" name="m_pLabelTabSpeed">
+                <property name="text">
+                 <string>탭 마우스 속도:</string>
+                </property>
+               </widget>
+              </item>
+              <item row="2" column="1">
+               <widget class="QSpinBox" name="m_pSpinBoxTabSpeed">
+                <property name="focusPolicy">
+                 <enum>Qt::StrongFocus</enum>
+                </property>
+                <property name="suffix">
+                 <string>%</string>
+                </property>
+                <property name="minimum">
+                 <number>25</number>
+                </property>
+                <property name="maximum">
+                 <number>400</number>
+                </property>
+                <property name="singleStep">
+                 <number>10</number>
+                </property>
+                <property name="value">
+                 <number>100</number>
+                </property>
+               </widget>
+              </item>
+             </layout>
+            </widget>
+           </item>
+           <item>
+            <widget class="QLabel" name="m_pLabelTabHint">
+             <property name="secondary" stdset="0">
+              <bool>true</bool>
+             </property>
+             <property name="text">
+              <string>탭의 개발자 옵션 → 무선 디버깅을 켜고, 그 화면의 'IP 주소 및 포트'를 입력하세요 (맥과 한 번 페어링돼 있어야 합니다). 탭을 재부팅하거나 무선 디버깅을 다시 켜면 포트가 바뀝니다. 화면 배치에 GalaxyTab 화면이 자동으로 추가되며 위치는 옮길 수 있습니다. 연결된 동안 탭의 '포인터 정밀도 향상'은 꺼지고, 클립보드는 공유되지 않습니다. Caps Lock과 오른쪽 ⌘는 탭에서 한/영 전환입니다.</string>
+             </property>
+             <property name="wordWrap">
+              <bool>true</bool>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <spacer name="tabSpacer">
+             <property name="orientation">
+              <enum>Qt::Vertical</enum>
+             </property>
+            </spacer>
+           </item>
+          </layout>
+         </widget>
+         <widget class="QWidget" name="m_pPagePeer">
+          <layout class="QVBoxLayout" name="peerPageLayout">
+           <property name="spacing">
+            <number>12</number>
+           </property>
+           <property name="leftMargin">
+            <number>0</number>
+           </property>
+           <property name="topMargin">
+            <number>0</number>
+           </property>
+           <property name="rightMargin">
+            <number>0</number>
+           </property>
+           <property name="bottomMargin">
+            <number>0</number>
+           </property>
+           <item>
+            <widget class="QFrame" name="card_peer">
+             <layout class="QVBoxLayout" name="peerLayout">
+              <property name="spacing">
+               <number>8</number>
+              </property>
+              <item>
+               <widget class="QCheckBox" name="m_pCheckBoxPeerEnabled">
+                <property name="text">
+                 <string>버튼 하나로 서버와 클라이언트 역할 바꾸기</string>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <widget class="QLabel" name="m_pLabelPeerCode">
+                <property name="text">
+                 <string>페어링 코드</string>
+                </property>
+                <property name="buddy">
+                 <cstring>m_pLineEditPeerCode</cstring>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <layout class="QHBoxLayout" name="peerCodeLayout">
+                <property name="spacing">
+                 <number>8</number>
+                </property>
+                <item>
+                 <widget class="QLineEdit" name="m_pLineEditPeerCode"/>
+                </item>
+                <item>
+                 <widget class="QPushButton" name="m_pButtonPeerCopy">
+                  <property name="text">
+                   <string>복사</string>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <widget class="QPushButton" name="m_pButtonPeerNewCode">
+                  <property name="text">
+                   <string>코드 만들기 (한쪽 PC에서만)</string>
+                  </property>
+                 </widget>
+                </item>
+               </layout>
+              </item>
+             </layout>
+            </widget>
+           </item>
+           <item>
+            <widget class="QLabel" name="m_pLabelPeerHint">
+             <property name="secondary" stdset="0">
+              <bool>true</bool>
+             </property>
+             <property name="text">
+              <string>1. 둘 중 한 PC에서만 '코드 만들기'를 누릅니다.
+2. 나온 코드를 다른 PC의 같은 칸에 그대로 입력합니다.
+3. 두 PC의 코드가 똑같으면 끝입니다.
+
+상대 PC 주소는 자동으로 찾습니다. 잘 안 되면 '고급'에서 직접 입력하세요.</string>
+             </property>
+             <property name="wordWrap">
+              <bool>true</bool>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <spacer name="peerSpacer">
+             <property name="orientation">
+              <enum>Qt::Vertical</enum>
+             </property>
+            </spacer>
+           </item>
+          </layout>
+         </widget>
+         <widget class="QWidget" name="m_pPageLog">
+          <layout class="QVBoxLayout" name="logPageLayout">
+           <property name="spacing">
+            <number>12</number>
+           </property>
+           <property name="leftMargin">
+            <number>0</number>
+           </property>
+           <property name="topMargin">
+            <number>0</number>
+           </property>
+           <property name="rightMargin">
+            <number>0</number>
+           </property>
+           <property name="bottomMargin">
+            <number>0</number>
+           </property>
+           <item>
+            <widget class="QFrame" name="card_log">
+             <layout class="QVBoxLayout" name="logLayout">
+              <property name="spacing">
+               <number>8</number>
+              </property>
+              <item>
+               <widget class="QLabel" name="m_pLabelLogCategories">
+                <property name="text">
+                 <string>자세히 기록할 항목</string>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <widget class="QCheckBox" name="m_pCheckLogKeyboard">
+                <property name="text">
+                 <string>키보드</string>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <widget class="QCheckBox" name="m_pCheckLogMouse">
+                <property name="text">
+                 <string>마우스</string>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <widget class="QCheckBox" name="m_pCheckLogClipboard">
+                <property name="text">
+                 <string>클립보드</string>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <widget class="QCheckBox" name="m_pCheckLogNetwork">
+                <property name="text">
+                 <string>연결·네트워크</string>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <widget class="QCheckBox" name="m_pCheckLogScreen">
+                <property name="text">
+                 <string>화면 전환</string>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <widget class="QLabel" name="m_pLabelLogCategoriesHint">
+                <property name="secondary" stdset="0">
+                 <bool>true</bool>
+                </property>
+                <property name="text">
+                 <string>문제가 생긴 항목만 체크하면 그 항목의 자세한 기록만 남습니다. 평소에는 모두 꺼 두세요.</string>
+                </property>
+                <property name="wordWrap">
+                 <bool>true</bool>
+                </property>
+               </widget>
+              </item>
+             </layout>
+            </widget>
+           </item>
+           <item>
+            <widget class="QFrame" name="card_logFile">
+             <layout class="QVBoxLayout" name="logFileLayout">
+              <property name="spacing">
+               <number>8</number>
+              </property>
+              <item>
+               <widget class="QCheckBox" name="m_pCheckBoxLogToFile">
+                <property name="text">
+                 <string>로그 파일로 저장</string>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <widget class="QLabel" name="m_pLabelLogToFileHint">
+                <property name="secondary" stdset="0">
+                 <bool>true</bool>
+                </property>
+                <property name="text">
+                 <string>문제를 알려 줄 때 켜 두면 원인을 찾기 쉽습니다. 저장 위치는 '고급'에서 바꿀 수 있습니다.</string>
+                </property>
+                <property name="wordWrap">
+                 <bool>true</bool>
+                </property>
+               </widget>
+              </item>
+             </layout>
+            </widget>
+           </item>
+           <item>
+            <spacer name="logSpacer">
+             <property name="orientation">
+              <enum>Qt::Vertical</enum>
+             </property>
+            </spacer>
+           </item>
+          </layout>
+         </widget>
+         <widget class="QWidget" name="m_pPageAdvanced">
+          <layout class="QVBoxLayout" name="advancedPageLayout">
+           <property name="spacing">
+            <number>12</number>
+           </property>
+           <property name="leftMargin">
+            <number>0</number>
+           </property>
+           <property name="topMargin">
+            <number>0</number>
+           </property>
+           <property name="rightMargin">
+            <number>0</number>
+           </property>
+           <property name="bottomMargin">
+            <number>0</number>
+           </property>
+           <item>
+            <widget class="QFrame" name="card_connection">
+             <layout class="QFormLayout" name="connectionLayout">
+              <property name="fieldGrowthPolicy">
+               <enum>QFormLayout::AllNonFixedFieldsGrow</enum>
+              </property>
+              <property name="horizontalSpacing">
+               <number>12</number>
+              </property>
+              <property name="verticalSpacing">
+               <number>8</number>
+              </property>
+              <item row="0" column="0">
+               <widget class="QLabel" name="m_pLabel_20">
+                <property name="text">
+                 <string>연결 포트:</string>
+                </property>
+                <property name="buddy">
+                 <cstring>m_pSpinBoxPort</cstring>
+                </property>
+               </widget>
+              </item>
+              <item row="0" column="1">
+               <widget class="QSpinBox" name="m_pSpinBoxPort">
+                <property name="focusPolicy">
+                 <enum>Qt::StrongFocus</enum>
+                </property>
+                <property name="maximum">
+                 <number>65535</number>
+                </property>
+                <property name="value">
+                 <number>24800</number>
+                </property>
+               </widget>
+              </item>
+              <item row="1" column="1">
+               <widget class="QLabel" name="m_pLabelPortHint">
+                <property name="secondary" stdset="0">
+                 <bool>true</bool>
+                </property>
+                <property name="text">
+                 <string>두 PC의 포트가 같아야 연결됩니다.</string>
+                </property>
+               </widget>
+              </item>
+              <item row="2" column="0">
+               <widget class="QLabel" name="m_pLabel_21">
+                <property name="text">
+                 <string>사용할 네트워크 주소:</string>
+                </property>
+                <property name="buddy">
+                 <cstring>m_pLineEditInterface</cstring>
+                </property>
+               </widget>
+              </item>
+              <item row="2" column="1">
+               <widget class="QLineEdit" name="m_pLineEditInterface">
+                <property name="placeholderText">
+                 <string>비워 두면 자동</string>
+                </property>
+               </widget>
+              </item>
+             </layout>
+            </widget>
+           </item>
+           <item>
+            <widget class="QFrame" name="card_extraPorts">
+             <layout class="QFormLayout" name="extraPortsLayout">
+              <property name="fieldGrowthPolicy">
+               <enum>QFormLayout::AllNonFixedFieldsGrow</enum>
+              </property>
+              <property name="horizontalSpacing">
+               <number>12</number>
+              </property>
+              <property name="verticalSpacing">
+               <number>8</number>
+              </property>
+              <item row="0" column="0">
+               <widget class="QLabel" name="m_pLabelPeerAddress">
+                <property name="text">
+                 <string>역할 교환 상대 PC 주소:</string>
+                </property>
+                <property name="buddy">
+                 <cstring>m_pLineEditPeerAddress</cstring>
+                </property>
+               </widget>
+              </item>
+              <item row="0" column="1">
+               <widget class="QLineEdit" name="m_pLineEditPeerAddress">
+                <property name="placeholderText">
+                 <string>비워 두면 연결된 PC를 자동으로 사용</string>
+                </property>
+               </widget>
+              </item>
+              <item row="1" column="0">
+               <widget class="QLabel" name="m_pLabelPeerPort">
+                <property name="text">
+                 <string>역할 교환 포트:</string>
+                </property>
+                <property name="buddy">
+                 <cstring>m_pSpinBoxPeerPort</cstring>
+                </property>
+               </widget>
+              </item>
+              <item row="1" column="1">
+               <widget class="QSpinBox" name="m_pSpinBoxPeerPort">
+                <property name="focusPolicy">
+                 <enum>Qt::StrongFocus</enum>
+                </property>
+                <property name="minimum">
+                 <number>1024</number>
+                </property>
+                <property name="maximum">
+                 <number>65535</number>
+                </property>
+                <property name="value">
+                 <number>24802</number>
+                </property>
+               </widget>
+              </item>
+              <item row="2" column="0">
+               <widget class="QLabel" name="m_pLabelPhonePort">
+                <property name="text">
+                 <string>휴대폰 트랙패드 포트:</string>
+                </property>
+                <property name="buddy">
+                 <cstring>m_pSpinBoxPhonePort</cstring>
+                </property>
+               </widget>
+              </item>
+              <item row="2" column="1">
+               <widget class="QSpinBox" name="m_pSpinBoxPhonePort">
+                <property name="focusPolicy">
+                 <enum>Qt::StrongFocus</enum>
+                </property>
+                <property name="minimum">
+                 <number>1024</number>
+                </property>
+                <property name="maximum">
+                 <number>65535</number>
+                </property>
+                <property name="value">
+                 <number>24803</number>
+                </property>
+               </widget>
+              </item>
+             </layout>
+            </widget>
+           </item>
+           <item>
+            <widget class="QFrame" name="card_system">
+             <layout class="QFormLayout" name="systemLayout">
+              <property name="fieldGrowthPolicy">
+               <enum>QFormLayout::AllNonFixedFieldsGrow</enum>
+              </property>
+              <property name="horizontalSpacing">
+               <number>12</number>
+              </property>
+              <property name="verticalSpacing">
+               <number>8</number>
+              </property>
+              <item row="0" column="0">
+               <widget class="QLabel" name="m_pLabelElevate">
+                <property name="text">
+                 <string>관리자 권한으로 실행:</string>
+                </property>
+                <property name="buddy">
+                 <cstring>m_pComboElevate</cstring>
+                </property>
+               </widget>
+              </item>
+              <item row="0" column="1">
+               <widget class="QComboBox" name="m_pComboElevate">
+                <property name="toolTip">
+                 <string>InputLeafPlus 서비스를 관리자 권한으로 실행할 시점을 지정합니다</string>
+                </property>
+                <property name="currentIndex">
+                 <number>2</number>
+                </property>
+                <item>
+                 <property name="text">
+                  <string>필요할 때</string>
+                 </property>
+                </item>
+                <item>
+                 <property name="text">
+                  <string>항상</string>
+                 </property>
+                </item>
+                <item>
+                 <property name="text">
+                  <string>사용 안 함</string>
+                 </property>
+                </item>
+               </widget>
+              </item>
+              <item row="1" column="0">
+               <widget class="QLabel" name="m_pLabel_3">
+                <property name="text">
+                 <string>기본 로그 수준:</string>
+                </property>
+                <property name="buddy">
+                 <cstring>m_pComboLogLevel</cstring>
+                </property>
+               </widget>
+              </item>
+              <item row="1" column="1">
+               <widget class="QComboBox" name="m_pComboLogLevel">
+                <item>
+                 <property name="text">
+                  <string>오류</string>
+                 </property>
+                </item>
+                <item>
+                 <property name="text">
+                  <string>경고</string>
+                 </property>
+                </item>
+                <item>
+                 <property name="text">
+                  <string>알림</string>
+                 </property>
+                </item>
+                <item>
+                 <property name="text">
+                  <string>정보</string>
+                 </property>
+                </item>
+                <item>
+                 <property name="text">
+                  <string>디버그</string>
+                 </property>
+                </item>
+                <item>
+                 <property name="text">
+                  <string>디버그1</string>
+                 </property>
+                </item>
+                <item>
+                 <property name="text">
+                  <string>디버그2</string>
+                 </property>
+                </item>
+               </widget>
+              </item>
+              <item row="2" column="0">
+               <widget class="QLabel" name="m_pLabelLogFile">
+                <property name="text">
+                 <string>로그 파일 위치:</string>
+                </property>
+                <property name="buddy">
+                 <cstring>m_pLineEditLogFilename</cstring>
+                </property>
+               </widget>
+              </item>
+              <item row="2" column="1">
+               <layout class="QHBoxLayout" name="logFileRowLayout">
+                <property name="spacing">
+                 <number>8</number>
+                </property>
+                <item>
+                 <widget class="QLineEdit" name="m_pLineEditLogFilename">
+                  <property name="enabled">
+                   <bool>false</bool>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <widget class="QPushButton" name="m_pButtonBrowseLog">
+                  <property name="enabled">
+                   <bool>false</bool>
+                  </property>
+                  <property name="text">
+                   <string>찾아보기...</string>
+                  </property>
+                 </widget>
+                </item>
+               </layout>
+              </item>
+             </layout>
+            </widget>
+           </item>
+           <item>
+            <spacer name="advancedSpacer">
+             <property name="orientation">
+              <enum>Qt::Vertical</enum>
+             </property>
+            </spacer>
+           </item>
+          </layout>
+         </widget>
+        </widget>
+       </item>
       </layout>
-     </widget>
-    </widget>
+     </item>
+    </layout>
    </item>
    <item>
     <widget class="QDialogButtonBox" name="buttonBox">
@@ -581,18 +1013,12 @@
   </layout>
  </widget>
  <tabstops>
-  <tabstop>m_pComboLanguage</tabstop>
+  <tabstop>sidebar</tabstop>
   <tabstop>m_pLineEditScreenName</tabstop>
-  <tabstop>m_pComboElevate</tabstop>
+  <tabstop>m_pComboLanguage</tabstop>
   <tabstop>m_pCheckBoxMinimizeToTray</tabstop>
   <tabstop>m_pCheckBoxAutoHide</tabstop>
   <tabstop>m_pCheckBoxAutoStart</tabstop>
-  <tabstop>m_pSpinBoxPort</tabstop>
-  <tabstop>m_pLineEditInterface</tabstop>
-  <tabstop>m_pComboLogLevel</tabstop>
-  <tabstop>m_pCheckBoxLogToFile</tabstop>
-  <tabstop>m_pLineEditLogFilename</tabstop>
-  <tabstop>m_pButtonBrowseLog</tabstop>
  </tabstops>
  <resources/>
  <connections/>

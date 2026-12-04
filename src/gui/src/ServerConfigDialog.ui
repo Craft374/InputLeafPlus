@@ -11,14 +11,14 @@
    </rect>
   </property>
   <property name="windowTitle">
-   <string>Server Configuration</string>
+   <string>화면 배치 및 서버 설정</string>
   </property>
   <layout class="QVBoxLayout">
    <item>
     <widget class="QTabWidget" name="m_pTabWidget">
      <widget class="QWidget" name="m_pTabScreens">
       <attribute name="title">
-       <string>Screens and links</string>
+       <string>화면 배치</string>
       </attribute>
       <layout class="QVBoxLayout">
        <item>
@@ -29,7 +29,7 @@
             <bool>true</bool>
            </property>
            <property name="toolTip">
-            <string>Drag a screen from the grid to the trashcan to remove it.</string>
+            <string>화면을 휴지통으로 끌어다 놓으면 삭제됩니다.</string>
            </property>
            <property name="frameShape">
             <enum>QFrame::StyledPanel</enum>
@@ -47,6 +47,9 @@
          </item>
          <item>
           <widget class="QLabel" name="label_2">
+           <property name="secondary" stdset="0">
+            <bool>true</bool>
+           </property>
            <property name="sizePolicy">
             <sizepolicy hsizetype="Preferred" vsizetype="Preferred">
              <horstretch>1</horstretch>
@@ -54,7 +57,7 @@
             </sizepolicy>
            </property>
            <property name="text">
-            <string>Configure the layout of your InputLeafPlus server configuration.</string>
+            <string>컴퓨터 화면을 실제 책상 위 위치대로 배치하세요.</string>
            </property>
            <property name="alignment">
             <set>Qt::AlignCenter</set>
@@ -67,7 +70,7 @@
          <item>
           <widget class="NewScreenWidget" name="m_pLabelNewScreenWidget">
            <property name="toolTip">
-            <string>Drag this button to the grid to add a new screen.</string>
+            <string>이 아이콘을 아래 칸으로 끌어다 놓으면 화면이 추가됩니다.</string>
            </property>
            <property name="frameShape">
             <enum>QFrame::StyledPanel</enum>
@@ -115,6 +118,9 @@
        </item>
        <item>
         <widget class="QLabel" name="label_3">
+         <property name="secondary" stdset="0">
+          <bool>true</bool>
+         </property>
          <property name="sizePolicy">
           <sizepolicy hsizetype="Preferred" vsizetype="Preferred">
            <horstretch>1</horstretch>
@@ -122,9 +128,8 @@
           </sizepolicy>
          </property>
          <property name="text">
-          <string>Drag new screens to the grid or move existing ones around.
-Drag a screen to the trashcan to delete it.
-Double click on a screen to edit its settings.</string>
+          <string>화면을 끌어서 위치를 옮기세요. 휴지통에 놓으면 삭제됩니다.
+화면을 두 번 클릭하면 이름과 키보드 설정을 바꿀 수 있습니다.</string>
          </property>
          <property name="alignment">
           <set>Qt::AlignCenter</set>
@@ -151,13 +156,13 @@ Double click on a screen to edit its settings.</string>
      </widget>
      <widget class="QWidget" name="m_pTabHotkeys">
       <attribute name="title">
-       <string>Hotkeys</string>
+       <string>단축키</string>
       </attribute>
       <layout class="QHBoxLayout">
        <item>
         <widget class="QGroupBox" name="groupBox">
          <property name="title">
-          <string>&amp;Hotkeys</string>
+          <string>단축키(&amp;H)</string>
          </property>
          <layout class="QGridLayout">
           <item row="0" column="0" rowspan="4">
@@ -169,7 +174,7 @@ Double click on a screen to edit its settings.</string>
              <bool>true</bool>
             </property>
             <property name="text">
-             <string>&amp;New</string>
+             <string>추가(&amp;N)</string>
             </property>
            </widget>
           </item>
@@ -179,7 +184,7 @@ Double click on a screen to edit its settings.</string>
              <bool>false</bool>
             </property>
             <property name="text">
-             <string>&amp;Edit</string>
+             <string>편집(&amp;E)</string>
             </property>
            </widget>
           </item>
@@ -189,7 +194,7 @@ Double click on a screen to edit its settings.</string>
              <bool>false</bool>
             </property>
             <property name="text">
-             <string>&amp;Remove</string>
+             <string>삭제(&amp;R)</string>
             </property>
            </widget>
           </item>
@@ -212,7 +217,7 @@ Double click on a screen to edit its settings.</string>
        <item>
         <widget class="QGroupBox" name="groupBox_2">
          <property name="title">
-          <string>A&amp;ctions</string>
+          <string>동작(&amp;C)</string>
          </property>
          <layout class="QGridLayout">
           <item row="0" column="0" rowspan="4">
@@ -224,7 +229,7 @@ Double click on a screen to edit its settings.</string>
              <bool>false</bool>
             </property>
             <property name="text">
-             <string>Ne&amp;w</string>
+             <string>추가(&amp;W)</string>
             </property>
            </widget>
           </item>
@@ -234,7 +239,7 @@ Double click on a screen to edit its settings.</string>
              <bool>false</bool>
             </property>
             <property name="text">
-             <string>E&amp;dit</string>
+             <string>편집(&amp;D)</string>
             </property>
            </widget>
           </item>
@@ -244,7 +249,7 @@ Double click on a screen to edit its settings.</string>
              <bool>false</bool>
             </property>
             <property name="text">
-             <string>Re&amp;move</string>
+             <string>삭제(&amp;M)</string>
             </property>
            </widget>
           </item>
@@ -268,13 +273,13 @@ Double click on a screen to edit its settings.</string>
      </widget>
      <widget class="QWidget" name="m_pTabAdvanced">
       <attribute name="title">
-       <string>Advanced server settings</string>
+       <string>고급</string>
       </attribute>
       <layout class="QGridLayout">
        <item row="0" column="0">
         <widget class="QGroupBox" name="m_pGroupSwitch">
          <property name="title">
-          <string>&amp;Switch</string>
+          <string>화면 넘어가기(&amp;S)</string>
          </property>
          <layout class="QVBoxLayout">
           <item>
@@ -285,7 +290,7 @@ Double click on a screen to edit its settings.</string>
                <bool>true</bool>
               </property>
               <property name="text">
-               <string>Switch &amp;after waiting</string>
+               <string>가장자리에서 잠시 멈춘 뒤 넘어가기(&amp;A)</string>
               </property>
              </widget>
             </item>
@@ -340,7 +345,7 @@ Double click on a screen to edit its settings.</string>
                  <bool>true</bool>
                 </property>
                 <property name="text">
-                 <string>Switch on double &amp;tap within</string>
+                 <string>가장자리를 두 번 치면 넘어가기(&amp;T)</string>
                 </property>
                </widget>
               </item>
@@ -387,8 +392,11 @@ Double click on a screen to edit its settings.</string>
             </item>
             <item>
              <widget class="QLabel" name="label_4">
+              <property name="secondary" stdset="0">
+               <bool>true</bool>
+              </property>
               <property name="text">
-               <string>Bump against the screen edge with the mouse pointer twice in quick succession.</string>
+               <string>마우스로 화면 가장자리를 빠르게 두 번 밀면 넘어갑니다.</string>
               </property>
               <property name="wordWrap">
                <bool>true</bool>
@@ -416,7 +424,7 @@ Double click on a screen to edit its settings.</string>
        <item row="0" column="1">
         <widget class="QGroupBox" name="m_pGroupOptions">
          <property name="title">
-          <string>&amp;Options</string>
+          <string>옵션(&amp;O)</string>
          </property>
          <layout class="QGridLayout">
           <item row="7" column="0">
@@ -428,7 +436,7 @@ Double click on a screen to edit its settings.</string>
              <item>
               <widget class="QLabel" name="m_pLabelSharingSize">
                <property name="text">
-                <string>Max Clipboard sharing size</string>
+                <string>클립보드 최대 크기(바이트)</string>
                </property>
               </widget>
              </item>
@@ -441,7 +449,7 @@ Double click on a screen to edit its settings.</string>
                 </sizepolicy>
                </property>
                <property name="toolTip">
-                <string>Clipboard sharing size in bytes</string>
+                <string>한 번에 공유할 클립보드 내용의 최대 크기입니다.</string>
                </property>
                <property name="toolTipDuration">
                 <number>-3</number>
@@ -472,7 +480,7 @@ Double click on a screen to edit its settings.</string>
              <bool>true</bool>
             </property>
             <property name="text">
-             <string>Don't take &amp;foreground window on Windows servers</string>
+             <string>윈도우 서버에서 현재 창의 포커스를 빼앗지 않기(&amp;F)</string>
             </property>
            </widget>
           </item>
@@ -484,7 +492,7 @@ Double click on a screen to edit its settings.</string>
                <bool>true</bool>
               </property>
               <property name="text">
-               <string>Use &amp;relative mouse moves</string>
+               <string>상대 마우스 이동 사용(&amp;R)</string>
               </property>
              </widget>
             </item>
@@ -497,6 +505,9 @@ Double click on a screen to edit its settings.</string>
             </item>
             <item>
              <widget class="QLabel" name="m_pLabelGameMode">
+              <property name="secondary" stdset="0">
+               <bool>true</bool>
+              </property>
               <property name="text">
                <string>켜면 상대 마우스 이동을 쓰고, Ctrl+Shift+G 로 커서를 현재 화면에 고정/해제할 수 있습니다. 서버를 다시 시작해야 적용됩니다.</string>
               </property>
@@ -516,7 +527,7 @@ Double click on a screen to edit its settings.</string>
              <bool>true</bool>
             </property>
             <property name="text">
-             <string>S&amp;ynchronize screen savers</string>
+             <string>화면 보호기 함께 켜기(&amp;Y)</string>
             </property>
            </widget>
           </item>
@@ -528,7 +539,7 @@ Double click on a screen to edit its settings.</string>
                <bool>true</bool>
               </property>
               <property name="text">
-               <string>&amp;Check clients every</string>
+               <string>연결 상태 확인 주기(&amp;C)</string>
               </property>
              </widget>
             </item>
@@ -589,21 +600,21 @@ Double click on a screen to edit its settings.</string>
           <item row="5" column="0">
            <widget class="QCheckBox" name="m_pCheckBoxEnableDragAndDrop">
             <property name="text">
-             <string>Enable drag and drop file transfers</string>
+             <string>파일을 끌어서 다른 컴퓨터로 옮기기</string>
             </property>
            </widget>
           </item>
           <item row="4" column="0">
            <widget class="QCheckBox" name="m_pCheckBoxIgnoreAutoConfigClient">
             <property name="text">
-             <string>Ignore auto config clients</string>
+             <string>자동으로 찾은 클라이언트 무시</string>
             </property>
            </widget>
           </item>
           <item row="6" column="0">
            <widget class="QCheckBox" name="m_pCheckBoxEnableClipboard">
             <property name="text">
-             <string>Enable clipboard sharing</string>
+             <string>클립보드 공유</string>
             </property>
             <property name="checked">
              <bool>true</bool>
@@ -616,7 +627,7 @@ Double click on a screen to edit its settings.</string>
        <item row="1" column="0" colspan="2">
         <widget class="QGroupBox" name="m_pGroupSwitchCorners">
          <property name="title">
-          <string>&amp;Dead corners</string>
+          <string>넘어가지 않는 모서리(&amp;D)</string>
          </property>
          <property name="checked">
           <bool>false</bool>
@@ -625,28 +636,28 @@ Double click on a screen to edit its settings.</string>
           <item row="0" column="0" colspan="2">
            <widget class="QCheckBox" name="m_pCheckBoxCornerTopLeft">
             <property name="text">
-             <string>To&amp;p-left</string>
+             <string>왼쪽 위(&amp;P)</string>
             </property>
            </widget>
           </item>
           <item row="0" column="2" colspan="2">
            <widget class="QCheckBox" name="m_pCheckBoxCornerTopRight">
             <property name="text">
-             <string>Top-rig&amp;ht</string>
+             <string>오른쪽 위(&amp;H)</string>
             </property>
            </widget>
           </item>
           <item row="1" column="0" colspan="2">
            <widget class="QCheckBox" name="m_pCheckBoxCornerBottomLeft">
             <property name="text">
-             <string>&amp;Bottom-left</string>
+             <string>왼쪽 아래(&amp;B)</string>
             </property>
            </widget>
           </item>
           <item row="1" column="2" colspan="2">
            <widget class="QCheckBox" name="m_pCheckBoxCornerBottomRight">
             <property name="text">
-             <string>Bottom-ri&amp;ght</string>
+             <string>오른쪽 아래(&amp;G)</string>
             </property>
            </widget>
           </item>
@@ -668,7 +679,7 @@ Double click on a screen to edit its settings.</string>
             <item>
              <widget class="QLabel" name="label">
               <property name="text">
-               <string>Cor&amp;ner Size:</string>
+               <string>모서리 크기(&amp;N):</string>
               </property>
               <property name="buddy">
                <cstring>m_pSpinBoxSwitchCornerSize</cstring>

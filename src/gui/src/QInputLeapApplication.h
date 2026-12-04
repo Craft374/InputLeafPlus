@@ -37,6 +37,9 @@ class QInputLeapApplication : public QApplication
 
         static QInputLeapApplication* getInstance();
 
+    protected:
+        bool eventFilter(QObject* watched, QEvent* event) override;
+
     private:
         std::unique_ptr<QTranslator> translator_;
         std::unique_ptr<QTranslator> qt_translator_;

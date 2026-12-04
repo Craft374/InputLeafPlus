@@ -169,6 +169,7 @@ App::initApp(int argc, const char** argv)
             argsBase().m_exename.c_str(), argsBase().m_logFilter, argsBase().m_exename.c_str());
         m_bye(kExitArgs);
     }
+    CLOG->setCategories(Log::parseCategories(argsBase().m_logCategories.c_str()));
     loggingFilterWarning();
 
     if (argsBase().m_enableDragDrop) {

@@ -108,6 +108,7 @@ protected:
     // KeyState overrides
     virtual void getKeyMap(inputleap::KeyMap& keyMap);
     virtual void fakeKey(const Keystroke& keystroke);
+    virtual bool isIgnoredKey(KeyID key, KeyModifierMask mask) const;
 
 private:
     class KeyResource;
@@ -152,6 +153,9 @@ private:
     // much lower level than window manager which's the target from carbon
     // CGEventPost
     void postHIDVirtualKey(const std::uint8_t virtualKeyCode, const bool postDown);
+
+    // Flip the Mac's real Caps Lock state.
+    void toggleCapsLock();
 
 private:
     // OS X uses a physical key if 0 for the 'A' key.  InputLeap reserves
