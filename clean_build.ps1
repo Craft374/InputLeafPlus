@@ -151,6 +151,15 @@ try {
     }
 
     if ($buildExists) {
+        # a running GUI/server from build\ keeps its DLLs (e.g. qgif.dll) locked even for admins
+        $buildPath = (Resolve-Path -LiteralPath build).Path + '\'
+        $running = @(Get-Process -ErrorAction SilentlyContinue |
+            Where-Object { $_.Path -and $_.Path.StartsWith($buildPath, [StringComparison]::OrdinalIgnoreCase) })
+        if ($running.Count -gt 0) {
+            Write-Output 'Closing InputLeafPlus programs running from the build folder...'
+            $running | Stop-Process -Force -ErrorAction SilentlyContinue
+            $running | Wait-Process -Timeout 15 -ErrorAction SilentlyContinue
+        }
         Remove-Item -LiteralPath build -Recurse
     }
     New-Item -Force -ItemType Directory -Path .\build | Out-Null
