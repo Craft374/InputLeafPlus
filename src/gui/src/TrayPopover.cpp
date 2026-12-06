@@ -628,7 +628,17 @@ void TrayPopover::toggle(const QRect& iconGeometry)
     if (QDateTime::currentMSecsSinceEpoch() - m_HiddenAt < 300) {
         return;
     }
-    m_Icon = iconGeometry.isValid() ? iconGeometry : QRect(QCursor::pos(), QSize(1, 1));
+    showAt(iconGeometry);
+}
+
+void TrayPopover::showAt(const QRect& iconGeometry)
+{
+    m_Icon = iconGeometry;
+    if (!m_Icon.isValid()) {   // e.g. at start-up before the icon is placed: its usual corner
+        const QRect area = QGuiApplication::primaryScreen()->availableGeometry();
+        m_Icon = kFluent ? QRect(area.right() - 80, area.bottom() + 10, 20, 20)
+                         : QRect(area.right() - 180, area.top() - 22, 20, 20);
+    }
     m_Stack = {QStringLiteral("home")};
     showTop();
     show();
@@ -1388,12 +1398,6 @@ void TrayPopover::buildSettings(QVBoxLayout* page)
         m_Main.refreshNetwork();
         m_Main.restart_cmd_app();
     });
-    plain(tr("큰 창 열기"), [this]() {
-        runOutside([this]() {
-            m_Main.showNormal();
-            m_Main.activateWindow();
-        });
-    });
     plain(tr("정보"), [this]() { runOutside([this]() { m_Main.on_m_pActionAbout_triggered(); }); });
     plain(tr("InputLeafPlus 종료"), [this]() {
         runOutside([this]() { m_Main.ui_->m_pActionQuit->trigger(); });
@@ -1698,12 +1702,8 @@ void TrayPopover::buildGeneral(QVBoxLayout* page)
         m_Main.appConfig().setAutoStart(on);
         m_Main.appConfig().saveSettings();
     })));
-    addToCard(card, makeRow(tr("시작할 때 큰 창 숨기기"), QString(), makeSwitch(config.getAutoHide(), [this](bool on, ToggleSwitch*) {
+    addToCard(card, makeRow(tr("앱을 켤 때 창 띄우지 않기"), QString(), makeSwitch(config.getAutoHide(), [this](bool on, ToggleSwitch*) {
         m_Main.appConfig().setAutoHide(on);
-        m_Main.appConfig().saveSettings();
-    })));
-    addToCard(card, makeRow(tr("큰 창을 최소화하면 아이콘으로"), QString(), makeSwitch(config.getMinimizeToTray(), [this](bool on, ToggleSwitch*) {
-        m_Main.appConfig().setMinimizeToTray(on);
         m_Main.appConfig().saveSettings();
     })));
 #if defined(Q_OS_WIN)
@@ -1716,7 +1716,6 @@ void TrayPopover::buildGeneral(QVBoxLayout* page)
     });
     addToCard(card, makeRow(tr("관리자 권한으로 실행"), QString(), elevate));
 #endif
-    page->addWidget(secondary(tr("아이콘을 두 번 누르면 큰 창이 열립니다.")));
 }
 
 void TrayPopover::buildAdvanced(QVBoxLayout* page)
@@ -1823,9 +1822,8 @@ void TrayPopover::paintEvent(QPaintEvent*)
 
 bool TrayPopover::event(QEvent* event)
 {
-    // clicking anywhere else closes it, like a menu
     if (event->type() == QEvent::WindowDeactivate && isVisible()) {
-        hideNow();
+        hideNow();   // clicking anywhere else closes it, like a menu
     }
     return QWidget::event(event);
 }

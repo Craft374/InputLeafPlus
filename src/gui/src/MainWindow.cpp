@@ -724,10 +724,10 @@ void MainWindow::trayActivated(QSystemTrayIcon::ActivationReason reason)
     case QSystemTrayIcon::Trigger:
         m_pPopover->toggle(m_pTrayIcon->geometry());
         break;
-    case QSystemTrayIcon::DoubleClick:   // the big window, also the way back if the popover misbehaves
-        m_pPopover->hide();
-        showNormal();
-        activateWindow();
+    case QSystemTrayIcon::DoubleClick:   // the first click of it may have closed the popover again
+        if (!m_pPopover->isVisible()) {
+            m_pPopover->showAt(m_pTrayIcon->geometry());
+        }
         break;
     case QSystemTrayIcon::Context:
 #if defined(Q_OS_MAC)
@@ -1370,10 +1370,26 @@ void MainWindow::updateStatusTitle()
 
 void MainWindow::setVisible(bool visible)
 {
+    // The popover is the whole UI: every show()/showNormal() (start-up, second launch, errors)
+    // opens it, and this old form stays hidden, only keeping the settings its widgets hold.
+    if (m_pPopover != nullptr) {
+        if (visible) {
+            m_pPopover->showAt(m_pTrayIcon->geometry());
+        } else {
+            m_pPopover->hide();
+        }
+        QMainWindow::setVisible(false);
+        showInDock(false);
+        return;   // the popover closes by itself, so the tray menu's "show" stays usable
+    }
     QMainWindow::setVisible(visible);
+    showInDock(visible);
     ui_->m_pActionMinimize->setEnabled(visible);
     ui_->m_pActionRestore->setEnabled(!visible);
+}
 
+void MainWindow::showInDock(bool shown)
+{
 #if __MAC_OS_X_VERSION_MIN_REQUIRED >= 1070 // lion
     // dock hide only supported on lion :(
     ProcessSerialNumber psn = { 0, kCurrentProcess };
@@ -1381,10 +1397,12 @@ void MainWindow::setVisible(bool visible)
 #pragma GCC diagnostic ignored "-Wdeprecated-declarations"
     GetCurrentProcess(&psn);
 #pragma GCC diagnostic pop
-    if (visible)
+    if (shown)
         TransformProcessType(&psn, kProcessTransformToForegroundApplication);
     else   // menu-bar app: no Dock icon, but the tray popover can still take keyboard focus
         TransformProcessType(&psn, kProcessTransformToUIElementApplication);
+#else
+    Q_UNUSED(shown);
 #endif
 }
 

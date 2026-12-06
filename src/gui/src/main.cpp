@@ -194,10 +194,20 @@ int main(int argc, char* argv[])
             s->write("1"); // tells the new launch we are alive
             s->disconnectFromServer();
         }
-        QWidget* w = setupWizard.isVisible() ? static_cast<QWidget*>(&setupWizard) : &mainWindow;
-        w->showNormal();
-        w->raise();
-        w->activateWindow();
+        QWidget* w = &setupWizard;
+        if (setupWizard.isVisible()) {
+            setupWizard.showNormal();
+            setupWizard.raise();
+            setupWizard.activateWindow();
+        } else {
+            // opens the tray popover; the old form stays hidden and must not take the focus from it
+            mainWindow.showNormal();
+            for (QWidget* top : QApplication::topLevelWidgets()) {
+                if (top->inherits("TrayPopover")) {
+                    w = top;
+                }
+            }
+        }
 #ifdef Q_OS_WIN
         SetForegroundWindow(reinterpret_cast<HWND>(w->winId()));
 #endif

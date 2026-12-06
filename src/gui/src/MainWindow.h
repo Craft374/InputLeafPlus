@@ -91,6 +91,7 @@ class MainWindow : public QMainWindow
 
     public:
         void setVisible(bool visible) override;
+        void showInDock(bool shown);   // macOS: Dock icon + menu bar while a window is open
         AppRole app_role() const;
         AppConnectionState connection_state() const { return connection_state_; }
         int statusLevel() const;   // 0 off, 1 waiting for the other PC, 2 connected

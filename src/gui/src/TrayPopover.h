@@ -36,6 +36,7 @@ public:
     explicit TrayPopover(MainWindow& mainWindow);
 
     void toggle(const QRect& iconGeometry);
+    void showAt(const QRect& iconGeometry);   // opens on the home page
     // connection or mouse position changed: refreshes the bar and the home page only, so a field
     // being edited on another page keeps its text
     void refresh();
