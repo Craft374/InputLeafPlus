@@ -433,6 +433,14 @@ MainWindow::MainWindow(QSettings& settings, AppConfig& appConfig) :
         ui_->m_pButtonCopyIp->setText(tr("복사됨"));
         QTimer::singleShot(1500, ui_->m_pButtonCopyIp, [this]() { ui_->m_pButtonCopyIp->setText(tr("복사")); });
     });
+    // wifi/router changes while the app stays open: otherwise Bonjour keeps announcing the old IP
+    auto* ipWatch = new QTimer(this);
+    connect(ipWatch, &QTimer::timeout, this, [this]() {
+        if (getIPAddresses() != ui_->m_pLabelIpAddresses->text()) {
+            refreshNetwork();
+        }
+    });
+    ipWatch->start(5000);
 
 #if defined(Q_OS_WIN)
     if (appConfig.processMode() == Service && !ensureWindowsServiceRunning()) {
@@ -838,6 +846,14 @@ void MainWindow::checkConnected(const QString& line)
         const QString reason = line.mid(line.indexOf("failed to connect to server") + 28).trimmed();
         setStatus(tr("서버에 연결하지 못했습니다 (%1). 서버 PC의 실행 여부, 방화벽, 주소/포트(%2)를 확인하세요. 계속 재시도합니다.")
                       .arg(reason, hostname() + ":" + QString::number(appConfig().port())));
+        return;
+    }
+
+    // Windows service: "server status: active" only means the core process runs, not that a client reached its server.
+    if (app_role() == AppRole::Client && line.contains("server status: active")) {
+        if (connection_state() == AppConnectionState::DISCONNECTED) {
+            set_connection_state(AppConnectionState::CONNECTING);
+        }
         return;
     }
 
