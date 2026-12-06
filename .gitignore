@@ -42,3 +42,6 @@ compile_commands.json
 
 # 로컬 실행용 바로가기 (build/bundle을 가리키는 개인 alias)
 실행_바로가기
+
+# Claude 작업 규칙 (개인용, 로컬에만 둠)
+CLAUDE.md
