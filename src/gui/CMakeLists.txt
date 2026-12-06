@@ -22,6 +22,7 @@ set(GUI_COMMON_SOURCE_FILES
     src/PeerLink.cpp
     src/PhoneKeys.cpp
     src/PhoneProtocol.cpp
+    src/PopoverGeometry.cpp
     src/TabBridgeCore.cpp
 )
 
@@ -32,6 +33,7 @@ set(GUI_COMMON_HEADER_FILES
     src/PeerLink.h
     src/PhoneKeys.h
     src/PhoneProtocol.h
+    src/PopoverGeometry.h
     src/TabBridgeCore.h
 )
 
@@ -67,6 +69,7 @@ set(GUI_SOURCE_FILES
     src/SettingsDialog.cpp
     src/SetupWizard.cpp
     src/TrashScreenWidget.cpp
+    src/TrayPopover.cpp
     src/ZeroconfBrowser.cpp
     src/ZeroconfRegister.cpp
     src/ZeroconfServer.cpp
@@ -108,6 +111,7 @@ set(GUI_HEADER_FILES
     src/SettingsDialog.h
     src/SetupWizard.h
     src/TrashScreenWidget.h
+    src/TrayPopover.h
     src/ZeroconfBrowser.h
     src/ZeroconfRecord.h
     src/ZeroconfRegister.h
@@ -279,6 +283,7 @@ if(INPUTLEAP_BUILD_TESTS)
         test/PeerLinkTests.cpp
         test/PhoneKeysTests.cpp
         test/PhoneProtocolTests.cpp
+        test/PopoverGeometryTests.cpp
         test/TabBridgeCoreTests.cpp
         test/main.cpp
     )

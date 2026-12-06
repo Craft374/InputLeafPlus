@@ -55,6 +55,7 @@ class AppConfig: public QObject
     friend class SettingsDialog;
     friend class MainWindow;
     friend class SetupWizard;
+    friend class TrayPopover;
 
     public:
         AppConfig(QSettings* settings);

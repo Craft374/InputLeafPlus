@@ -15,6 +15,8 @@
 #include <QButtonGroup>
 #include <QComboBox>
 #include <QDialogButtonBox>
+#include <algorithm>
+
 #include <QGridLayout>
 #include <QGroupBox>
 #include <QHeaderView>
@@ -169,12 +171,22 @@ KeyboardSettingsDialog::KeyboardSettingsDialog(
 KeyboardSettingsDialog::Mode KeyboardSettingsDialog::modeOf(
     const QList<Screen::Modifier>& modifiers)
 {
+    // a fresh Screen lists six entries (up to None) and may hold DefaultMod (= sent as is)
     QList<int> indexes;
-    for (auto m : modifiers) {
-        indexes.append(static_cast<int>(m));
+    for (int i = 0; i < std::min<int>(modifiers.size(), s_byName.size()); ++i) {
+        indexes.append(modifiers[i] == Screen::Modifier::DefaultMod ? i : static_cast<int>(modifiers[i]));
     }
     return indexes == s_byPosition ? Mode::ByPosition
          : indexes == s_byName ? Mode::ByName : Mode::Custom;
+}
+
+QList<Screen::Modifier> KeyboardSettingsDialog::preset(Mode mode)
+{
+    QList<Screen::Modifier> modifiers;
+    for (int index : mode == Mode::ByPosition ? s_byPosition : s_byName) {
+        modifiers.append(static_cast<Screen::Modifier>(index));
+    }
+    return modifiers;
 }
 
 QString KeyboardSettingsDialog::summary(const QList<Screen::Modifier>& modifiers)

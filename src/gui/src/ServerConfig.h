@@ -35,6 +35,7 @@ class MainWindow;
 class ServerConfig : public BaseConfig
 {
     friend class ServerConfigDialog;
+    friend class TrayPopover;
     friend QTextStream& operator<<(QTextStream& outStream, const ServerConfig& config);
 
     public:

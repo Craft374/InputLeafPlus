@@ -23,6 +23,7 @@
 #include <tuple>
 
 #include "MainWindow.h"
+#include "TrayPopover.h"
 #include "ui_MainWindow.h"
 
 #include "AboutDialog.h"
@@ -477,6 +478,7 @@ MainWindow::~MainWindow()
     m_pPhoneServer->stop();
     m_pTabBridge->stop();
     m_pPeerLink->close();
+    delete m_pPopover;
 
     if (appConfig().processMode() == Desktop) {
         m_ExpectedRunningState = kStopped;
@@ -548,7 +550,11 @@ void MainWindow::createTrayIcon()
     connect(ui_->m_pActionQuit, &QAction::changed, quit, [this, quit]() { quit->setText(ui_->m_pActionQuit->text()); });
 
     m_pTrayIcon = new QSystemTrayIcon(this);
-    m_pTrayIcon->setContextMenu(m_pTrayIconMenu);
+    m_pPopover = new TrayPopover(*this);
+#if !defined(Q_OS_MAC)
+    m_pTrayIcon->setContextMenu(m_pTrayIconMenu);   // right click; a left click opens the popover
+#endif
+    // macOS pops a context menu up on every click, so it is shown from trayActivated() instead
     m_pTrayIcon->setToolTip("InputLeafPlus");
 
     connect(m_pTrayIcon, &QSystemTrayIcon::activated, this, &MainWindow::trayActivated);
@@ -714,22 +720,22 @@ void MainWindow::set_icon(AppConnectionState state)
 
 void MainWindow::trayActivated(QSystemTrayIcon::ActivationReason reason)
 {
-    // Windows: a single click already opens the window instead of waiting for a double click
-#if defined(Q_OS_WIN)
-    if (reason == QSystemTrayIcon::Trigger)
-#else
-    if (reason == QSystemTrayIcon::DoubleClick)
+    switch (reason) {
+    case QSystemTrayIcon::Trigger:
+        m_pPopover->toggle(m_pTrayIcon->geometry());
+        break;
+    case QSystemTrayIcon::DoubleClick:   // the big window, also the way back if the popover misbehaves
+        m_pPopover->hide();
+        showNormal();
+        activateWindow();
+        break;
+    case QSystemTrayIcon::Context:
+#if defined(Q_OS_MAC)
+        m_pTrayIconMenu->popup(QCursor::pos());
 #endif
-    {
-        if (isVisible())
-        {
-            hide();
-        }
-        else
-        {
-            showNormal();
-            activateWindow();
-        }
+        break;
+    default:
+        break;
     }
 }
 
@@ -807,8 +813,11 @@ void MainWindow::checkConnected(const QString& line)
     const QRegularExpressionMatch match = switched.match(line);
     if (match.hasMatch()) {
         updatePhoneScreen(match.captured(1));
+        m_ActiveScreen = match.captured(1);
+        if (m_pPopover) m_pPopover->refresh();
     } else if (line.contains("started server")) {
         updatePhoneScreen(getScreenName());
+        m_ActiveScreen.clear();
     }
 
     // The role swap needs the other PC's address; take it from the live connection so nobody types it.
@@ -823,11 +832,14 @@ void MainWindow::checkConnected(const QString& line)
             m_LivePeerAddress = ip;
         }
     }
-    if (app_role() == AppRole::Server && line.contains(QLatin1String("\" has connected"))) {
-        ++m_ConnectedClients;
-        updateStatusTitle();
-    } else if (app_role() == AppRole::Server && line.contains(QLatin1String("\" has disconnected"))) {
-        m_ConnectedClients = std::max(0, m_ConnectedClients - 1);
+    static const QRegularExpression client(QStringLiteral(R"re(client "(.*)" has (connected|disconnected))re"));
+    const QRegularExpressionMatch clientMatch = client.match(line);
+    if (app_role() == AppRole::Server && clientMatch.hasMatch()) {
+        if (clientMatch.captured(2) == QLatin1String("connected")) {
+            m_ConnectedScreens.insert(clientMatch.captured(1));
+        } else {
+            m_ConnectedScreens.remove(clientMatch.captured(1));
+        }
         updateStatusTitle();
     } else if (app_role() == AppRole::Client && line.contains(QLatin1String("disconnected from server")) &&
                connection_state() == AppConnectionState::CONNECTED) {
@@ -914,7 +926,8 @@ void MainWindow::start_cmd_app()
 
     appendLogDebug("starting process");
     m_LivePeerAddress.clear();
-    m_ConnectedClients = 0;
+    m_ConnectedScreens.clear();
+    m_ActiveScreen.clear();
     m_ClientLostServer = false;
     m_ExpectedRunningState = kStarted;
     set_connection_state(AppConnectionState::CONNECTING);
@@ -1327,12 +1340,18 @@ void MainWindow::set_connection_state(AppConnectionState state)
     updateTabBridge();
 }
 
-// The big headline: a server that merely started is still waiting for a client.
-void MainWindow::updateStatusTitle()
+// A server that merely started is still waiting for a client.
+int MainWindow::statusLevel() const
 {
     const bool connected = connection_state_ == AppConnectionState::TRANSFERRING ||
         (connection_state_ == AppConnectionState::CONNECTED &&
-         (app_role() == AppRole::Client ? !m_ClientLostServer : m_ConnectedClients > 0));
+         (app_role() == AppRole::Client ? !m_ClientLostServer : !m_ConnectedScreens.isEmpty()));
+    return connected ? 2 : connection_state_ != AppConnectionState::DISCONNECTED ? 1 : 0;
+}
+
+void MainWindow::updateStatusTitle()
+{
+    const bool connected = statusLevel() == 2;
     QString title = tr("꺼짐");
     if (connected) {
         title = tr("연결됨");
@@ -1344,6 +1363,9 @@ void MainWindow::updateStatusTitle()
     const auto shown = connected ? AppConnectionState::CONNECTED : AppConnectionState::DISCONNECTED;
     ui_->m_pStatusIcon->setPixmap(QIcon(QString::fromLatin1(icon_file_for_connection_state(shown)).remove(QStringLiteral("-mask")))
                                       .pixmap(40, 40));
+    if (m_pPopover) {
+        m_pPopover->refresh();
+    }
 }
 
 void MainWindow::setVisible(bool visible)
@@ -1361,8 +1383,8 @@ void MainWindow::setVisible(bool visible)
 #pragma GCC diagnostic pop
     if (visible)
         TransformProcessType(&psn, kProcessTransformToForegroundApplication);
-    else
-        TransformProcessType(&psn, kProcessTransformToBackgroundApplication);
+    else   // menu-bar app: no Dock icon, but the tray popover can still take keyboard focus
+        TransformProcessType(&psn, kProcessTransformToUIElementApplication);
 #endif
 }
 

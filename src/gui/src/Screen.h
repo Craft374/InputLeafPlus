@@ -39,6 +39,7 @@ class Screen : public BaseConfig
     friend class ScreenSetupModel;
     friend class ScreenSetupView;
     friend class ServerConfig;
+    friend class TrayPopover;
 
     public:
         Screen();

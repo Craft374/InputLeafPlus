@@ -37,6 +37,7 @@
 #include "PeerLink.h"
 
 #include <QMutex>
+#include <QSet>
 #include <memory>
 
 class QAction;
@@ -59,6 +60,7 @@ class SetupWizard;
 class ZeroconfService;
 class PhoneServer;
 class TabBridge;
+class TrayPopover;
 
 namespace Ui
 {
@@ -70,6 +72,7 @@ class MainWindow : public QMainWindow
 
     friend class QInputLeapApplication;
     friend class SetupWizard;
+    friend class TrayPopover;
 
     public:
         enum qLevel {
@@ -90,6 +93,7 @@ class MainWindow : public QMainWindow
         void setVisible(bool visible) override;
         AppRole app_role() const;
         AppConnectionState connection_state() const { return connection_state_; }
+        int statusLevel() const;   // 0 off, 1 waiting for the other PC, 2 connected
         QString hostname() const;
         QString configFilename();
         QString address();
@@ -206,7 +210,9 @@ public slots:
         bool m_SwapInProgress = false;
         QString m_PeerIpHint;   // the other PC's address as announced over Bonjour (fresh after wifi changes)
         QString m_LivePeerAddress;   // the other PC's address on the running InputLeap connection
-        int m_ConnectedClients = 0;  // server: clients connected right now (status headline)
+        QSet<QString> m_ConnectedScreens;   // server: clients connected right now (by screen name)
+        QString m_ActiveScreen;   // server: the screen the cursor is on (empty = this PC)
+        TrayPopover* m_pPopover = nullptr;
         bool m_ClientLostServer = false;   // client: connection dropped, the core is retrying
 
 private slots:

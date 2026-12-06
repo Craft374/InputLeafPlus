@@ -33,13 +33,14 @@ public:
     static QString summary(const QList<Screen::Modifier>& modifiers);
     const QMap<QString, QString>& keyMappings() const { return m_KeyMappings; }
 
+    enum class Mode { ByPosition, ByName, Custom };
+    static Mode modeOf(const QList<Screen::Modifier>& modifiers);
+    static QList<Screen::Modifier> preset(Mode mode);   // ByPosition or ByName
+
 public slots:
     void accept() override;
 
 private:
-    enum class Mode { ByPosition, ByName, Custom };
-
-    static Mode modeOf(const QList<Screen::Modifier>& modifiers);
     static QStringList availableKeys();
     static bool canonicalKey(const QString& text, QString& canonical);
     void addMappingRow(const QString& source = {}, const QString& destination = {});
