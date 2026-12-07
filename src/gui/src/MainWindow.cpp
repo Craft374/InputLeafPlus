@@ -34,6 +34,9 @@
 #include "TabBridge.h"
 #include "QUtility.h"
 #include "common/DataDirectories.h"
+#if defined(Q_OS_MAC)
+#include "platform/OSXInputSourceHotKey.h"
+#endif
 
 #include <QtCore>
 #include <QtGui>
@@ -1265,6 +1268,9 @@ void MainWindow::stopDesktop()
 
     delete cmd_app_process_;
     cmd_app_process_ = nullptr;
+#if defined(Q_OS_MAC)
+    inputleap::restoreInputSourceHotKeyIfOff();   // in case it was killed on a remote screen
+#endif
 }
 
 void MainWindow::cmd_app_finished(int exitCode, QProcess::ExitStatus)

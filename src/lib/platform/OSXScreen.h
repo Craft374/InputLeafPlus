@@ -45,8 +45,6 @@ extern "C" {
     typedef int CGSConnectionID;
     CGError CGSSetConnectionProperty(CGSConnectionID cid, CGSConnectionID targetCID, CFStringRef key, CFTypeRef value);
     int _CGSDefaultConnection();
-    CGError CGSSetSymbolicHotKeyEnabled(int hotKey, bool enabled);
-    bool CGSIsSymbolicHotKeyEnabled(int hotKey);
 }
 
 class Thread;
@@ -301,7 +299,6 @@ private:
     OSXInputDeviceMonitor* m_inputDeviceMonitor;
     bool m_mapMacFunctionKeys;
     std::map<std::uint32_t, bool> m_localKeyCodes;
-    bool m_inputSourceHotKeyOff = false;
 
     // clipboards
     OSXClipboard m_pasteboard;

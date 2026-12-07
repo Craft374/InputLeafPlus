@@ -17,6 +17,7 @@
  */
 
 #include "platform/OSXScreen.h"
+#include "platform/OSXInputSourceHotKey.h"
 
 #include "base/EventQueue.h"
 #include "base/EventQueueTimer.h"
@@ -75,9 +76,6 @@ namespace {
 
 constexpr std::uint64_t kHidEventMatchToleranceNs = 5'000'000;
 
-// "Select next source in Input menu".  Karabiner turns Caps Lock into F18,
-// which is bound to this, and WindowServer eats the key before our event tap.
-constexpr int kInputSourceHotKey = 61;
 
 long hidDeviceNumber(IOHIDDeviceRef device, CFStringRef key)
 {
@@ -357,6 +355,7 @@ OSXScreen::OSXScreen(IEventQueue* events, bool isPrimary, bool autoShowHideCurso
 
 		// only needed when running as a server.
 		if (m_isPrimary) {
+			restoreInputSourceHotKeyIfOff();   // an earlier server died on a remote screen
 
 #if defined(MAC_OS_X_VERSION_10_9)
 			// we can't pass options to show the dialog, this must be done by the gui.
@@ -1130,12 +1129,7 @@ OSXScreen::leave()
 
 		// let F18 (Caps Lock) reach the event tap instead of switching the
 		// Mac's input source while a remote screen is being controlled.
-		// ponytail: a crash here leaves the shortcut off until re-login (the
-		// change isn't saved to settings); restore it at startup if that bites.
-		if (CGSIsSymbolicHotKeyEnabled(kInputSourceHotKey)) {
-			CGSSetSymbolicHotKeyEnabled(kInputSourceHotKey, false);
-			m_inputSourceHotKeyOff = true;
-		}
+		disableInputSourceHotKey();
 	}
 
 	// now off screen
@@ -1145,10 +1139,7 @@ OSXScreen::leave()
 void
 OSXScreen::restoreInputSourceHotKey()
 {
-	if (m_inputSourceHotKeyOff) {
-		CGSSetSymbolicHotKeyEnabled(kInputSourceHotKey, true);
-		m_inputSourceHotKeyOff = false;
-	}
+	restoreInputSourceHotKeyIfOff();
 }
 
 bool
