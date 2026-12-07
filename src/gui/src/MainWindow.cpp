@@ -722,12 +722,10 @@ void MainWindow::trayActivated(QSystemTrayIcon::ActivationReason reason)
 {
     switch (reason) {
     case QSystemTrayIcon::Trigger:
-        m_pPopover->toggle(m_pTrayIcon->geometry());
+        m_pPopover->toggle();
         break;
-    case QSystemTrayIcon::DoubleClick:   // the first click of it may have closed the popover again
-        if (!m_pPopover->isVisible()) {
-            m_pPopover->showAt(m_pTrayIcon->geometry());
-        }
+    case QSystemTrayIcon::DoubleClick:   // its first click may have hidden the window again
+        m_pPopover->showWindow();
         break;
     case QSystemTrayIcon::Context:
 #if defined(Q_OS_MAC)
@@ -1370,17 +1368,17 @@ void MainWindow::updateStatusTitle()
 
 void MainWindow::setVisible(bool visible)
 {
-    // The popover is the whole UI: every show()/showNormal() (start-up, second launch, errors)
+    // The card window is the whole UI: every show()/showNormal() (start-up, second launch, errors)
     // opens it, and this old form stays hidden, only keeping the settings its widgets hold.
     if (m_pPopover != nullptr) {
         if (visible) {
-            m_pPopover->showAt(m_pTrayIcon->geometry());
+            m_pPopover->showWindow();
         } else {
             m_pPopover->hide();
+            showInDock(false);   // a window never shown gets no Hide event, e.g. "don't open at start-up"
         }
         QMainWindow::setVisible(false);
-        showInDock(false);
-        return;   // the popover closes by itself, so the tray menu's "show" stays usable
+        return;   // the card window can be closed on its own, so the tray menu's "show" stays usable
     }
     QMainWindow::setVisible(visible);
     showInDock(visible);

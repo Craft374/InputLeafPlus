@@ -22,7 +22,6 @@ set(GUI_COMMON_SOURCE_FILES
     src/PeerLink.cpp
     src/PhoneKeys.cpp
     src/PhoneProtocol.cpp
-    src/PopoverGeometry.cpp
     src/TabBridgeCore.cpp
 )
 
@@ -33,7 +32,6 @@ set(GUI_COMMON_HEADER_FILES
     src/PeerLink.h
     src/PhoneKeys.h
     src/PhoneProtocol.h
-    src/PopoverGeometry.h
     src/TabBridgeCore.h
 )
 
@@ -283,7 +281,6 @@ if(INPUTLEAP_BUILD_TESTS)
         test/PeerLinkTests.cpp
         test/PhoneKeysTests.cpp
         test/PhoneProtocolTests.cpp
-        test/PopoverGeometryTests.cpp
         test/TabBridgeCoreTests.cpp
         test/main.cpp
     )

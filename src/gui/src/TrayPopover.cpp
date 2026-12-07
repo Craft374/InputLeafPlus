@@ -13,7 +13,6 @@
 #include "MainWindow.h"
 #include "PeerLink.h"
 #include "PhoneServer.h"
-#include "PopoverGeometry.h"
 #include "ServerConfigDialog.h"
 #include "TabBridge.h"
 #include "ui_MainWindow.h"
@@ -26,7 +25,6 @@
 #include <QCheckBox>
 #include <QClipboard>
 #include <QComboBox>
-#include <QDateTime>
 #include <QDesktopServices>
 #include <QFileDialog>
 #include <QFileInfo>
@@ -56,11 +54,7 @@ constexpr bool kFluent = true;     // Windows 11 look: square-ish corners, plain
 #else
 constexpr bool kFluent = false;
 #endif
-constexpr int kWidth = 320;
-constexpr int kWideWidth = 350;
 constexpr int kBarHeight = 44;
-// Windows: every inner page shares this height, so the popover's top edge stays put between them
-constexpr int kInnerHeight = 470;
 
 const QColor kGreen = kFluent ? QColor(0x0f, 0x7b, 0x0f) : QColor(0x30, 0xc7, 0x59);
 const QColor kOrange(0xff, 0x9f, 0x0a);
@@ -553,10 +547,13 @@ QString firstAddress(const QString& addressesHtml)
 } // namespace
 
 TrayPopover::TrayPopover(MainWindow& mainWindow) :
-    QWidget(nullptr, Qt::Tool | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint),
+    QWidget(nullptr, Qt::Window),
     m_Main(mainWindow)
 {
-    setAttribute(Qt::WA_TranslucentBackground);
+    setWindowTitle(QStringLiteral("InputLeafPlus"));
+    setWindowIcon(mainWindow.windowIcon());
+    setMinimumSize(360, 420);
+    resize(400, 640);
     setStyleSheet(QStringLiteral(
         "QScrollArea, QScrollArea > QWidget > QWidget#page { background: transparent; }"
         "QFrame[seg=\"true\"] { background: palette(midlight); border-radius: 8px; }"
@@ -618,43 +615,32 @@ void TrayPopover::restartSoon(bool serverOnly)
     m_RestartTimer->start();
 }
 
-void TrayPopover::toggle(const QRect& iconGeometry)
+void TrayPopover::toggle()
 {
-    if (isVisible()) {
-        hideNow();
-        return;
+    if (isVisible() && isActiveWindow()) {
+        hide();
+    } else {
+        showWindow();
     }
-    // the click that deactivated (and hid) the popover arrives here right after; don't reopen
-    if (QDateTime::currentMSecsSinceEpoch() - m_HiddenAt < 300) {
-        return;
-    }
-    showAt(iconGeometry);
 }
 
-void TrayPopover::showAt(const QRect& iconGeometry)
+void TrayPopover::showWindow()
 {
-    m_Icon = iconGeometry;
-    if (!m_Icon.isValid()) {   // e.g. at start-up before the icon is placed: its usual corner
-        const QRect area = QGuiApplication::primaryScreen()->availableGeometry();
-        m_Icon = kFluent ? QRect(area.right() - 80, area.bottom() + 10, 20, 20)
-                         : QRect(area.right() - 180, area.top() - 22, 20, 20);
+    if (!isVisible()) {
+        m_Stack = {QStringLiteral("home")};
+        showTop();
     }
-    m_Stack = {QStringLiteral("home")};
-    showTop();
-    show();
+    if (!m_Placed) {   // centered once; after that the window opens where it was left
+        m_Placed = true;
+        move(QGuiApplication::primaryScreen()->availableGeometry().center() - rect().center());
+    }
+    showNormal();   // also brings it back from the Dock / taskbar when minimized
     raise();
     activateWindow();
 }
 
-void TrayPopover::hideNow()
-{
-    m_HiddenAt = QDateTime::currentMSecsSinceEpoch();
-    hide();
-}
-
 void TrayPopover::runOutside(const std::function<void()>& action)
 {
-    hideNow();
     QTimer::singleShot(0, &m_Main, action);
 }
 
@@ -691,27 +677,6 @@ void TrayPopover::showTop()
         old->deleteLater();
     }
     m_Scroll->setWidget(buildPage(m_Stack.last()));
-    place();
-}
-
-void TrayPopover::place()
-{
-    const int width = m_Scroll->widget()->property("wide").toBool() ? kWideWidth : kWidth;
-    QScreen* screen = QGuiApplication::screenAt(m_Icon.center());
-    if (screen == nullptr) {
-        screen = QGuiApplication::primaryScreen();
-    }
-    const QRect available = screen->availableGeometry();
-    QWidget* page = m_Scroll->widget();
-    QLayout* layout = page->layout();
-    // wrapped labels make the height depend on the width
-    int contentHeight = layout->hasHeightForWidth() ? layout->heightForWidth(width) : page->sizeHint().height();
-    // Windows (icon below): inner pages share one height so the top edge doesn't jump
-    if (popover::bottomAnchored(available, m_Icon) && m_Stack.size() > 1) {
-        contentHeight = kInnerHeight;
-    }
-    const QRect rect = popover::geometry(available, m_Icon, QSize(width, kBarHeight + contentHeight));
-    setGeometry(rect);
 }
 
 void TrayPopover::rebuildBar()
@@ -925,7 +890,6 @@ void TrayPopover::buildHome(QVBoxLayout* page)
         grid->setColumnStretch(2, 1);
     }
     page->addWidget(row);
-    page->parentWidget()->setProperty("wide", !two);   // read by place()
 
     QString caption = tr("꺼져 있습니다");
     if (level == 1) {
@@ -1808,22 +1772,11 @@ void TrayPopover::buildAdvanced(QVBoxLayout* page)
 }
 
 // ---------------------------------------------------------------- window
-void TrayPopover::paintEvent(QPaintEvent*)
-{
-    QPainter p(this);
-    p.setRenderHint(QPainter::Antialiasing);
-    const qreal radius = kFluent ? 8 : 14;
-    QColor border = palette().color(QPalette::WindowText);
-    border.setAlphaF(0.15);
-    p.setPen(QPen(border, 1));
-    p.setBrush(palette().color(QPalette::Window));
-    p.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), radius, radius);
-}
-
 bool TrayPopover::event(QEvent* event)
 {
-    if (event->type() == QEvent::WindowDeactivate && isVisible()) {
-        hideNow();   // clicking anywhere else closes it, like a menu
+    // spontaneous = minimizing: keep the Dock icon, the window sits there
+    if ((event->type() == QEvent::Show || event->type() == QEvent::Hide) && !event->spontaneous()) {
+        m_Main.showInDock(event->type() == QEvent::Show);
     }
     return QWidget::event(event);
 }
@@ -1831,11 +1784,7 @@ bool TrayPopover::event(QEvent* event)
 void TrayPopover::keyPressEvent(QKeyEvent* event)
 {
     if (event->key() == Qt::Key_Escape) {
-        if (m_Stack.size() > 1) {
-            pop();
-        } else {
-            hideNow();
-        }
+        pop();
         return;
     }
     QWidget::keyPressEvent(event);

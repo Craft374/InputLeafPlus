@@ -25,7 +25,7 @@ class QTimer;
 class QVBoxLayout;
 class Screen;
 
-// The window a tray click opens: a pinned bar (back + title) over one page at a time. Pages are
+// The app's window: a pinned bar (back + title) over one page at a time. Pages are
 // rebuilt from MainWindow/AppConfig/ServerConfig whenever they are shown, and every control
 // applies its change right away.
 class TrayPopover : public QWidget
@@ -35,14 +35,13 @@ class TrayPopover : public QWidget
 public:
     explicit TrayPopover(MainWindow& mainWindow);
 
-    void toggle(const QRect& iconGeometry);
-    void showAt(const QRect& iconGeometry);   // opens on the home page
+    void toggle();       // tray click
+    void showWindow();   // opens on the home page unless it is already open
     // connection or mouse position changed: refreshes the bar and the home page only, so a field
     // being edited on another page keeps its text
     void refresh();
 
 protected:
-    void paintEvent(QPaintEvent* event) override;
     bool event(QEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;
 
@@ -51,9 +50,7 @@ private:
     void pop();
     void showTop();
     void rebuildBar();
-    void place();
-    void hideNow();
-    // hides the popover first: dialogs and message boxes must not sit behind it
+    // after the click handler returns: dialogs opened from it may rebuild the page that holds it
     void runOutside(const std::function<void()>& action);
     void restartSoon(bool serverOnly);
 
@@ -84,8 +81,7 @@ private:
     QWidget* m_Bar = nullptr;
     QScrollArea* m_Scroll = nullptr;
     QStringList m_Stack;
-    QRect m_Icon;
-    qint64 m_HiddenAt = 0;
+    bool m_Placed = false;
     QTimer* m_RestartTimer = nullptr;
     bool m_RestartServerOnly = true;
 };
