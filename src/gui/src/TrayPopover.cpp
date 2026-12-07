@@ -44,6 +44,8 @@
 #include <QUrl>
 #include <QVBoxLayout>
 #include <QVariantAnimation>
+#include <QGraphicsOpacityEffect>
+#include <QPropertyAnimation>
 
 #include <cmath>
 
@@ -55,6 +57,8 @@ constexpr bool kFluent = true;     // Windows 11 look: square-ish corners, plain
 constexpr bool kFluent = false;
 #endif
 constexpr int kBarHeight = 44;
+constexpr int kWindowWidth = 380;
+constexpr int kMotionMs = 380;   // page slide and height change, like the mockup
 
 const QColor kGreen = kFluent ? QColor(0x0f, 0x7b, 0x0f) : QColor(0x30, 0xc7, 0x59);
 const QColor kOrange(0xff, 0x9f, 0x0a);
@@ -130,6 +134,27 @@ QFont smallFont(const QFont& base)
 }
 
 // ---- painted controls ----
+// eases a 0..1 value (hover, press) and repaints the owner on every step
+class Ease : public QVariantAnimation
+{
+public:
+    Ease(QWidget* owner, int ms) : QVariantAnimation(owner)
+    {
+        setDuration(ms);
+        setEasingCurve(QEasingCurve::OutCubic);
+        connect(this, &QVariantAnimation::valueChanged, owner, [owner]() { owner->update(); });
+    }
+    void to(qreal target)
+    {
+        const qreal from = now();
+        stop();
+        setStartValue(from);
+        setEndValue(target);
+        start();
+    }
+    qreal now() const { return currentValue().isValid() ? currentValue().toReal() : 0.0; }
+};
+
 class ToggleSwitch : public QAbstractButton
 {
 public:
@@ -283,19 +308,41 @@ public:
         setCursor(Qt::PointingHandCursor);
         setAttribute(Qt::WA_Hover);
         setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-        setFixedHeight(compact ? 96 : 112);
+        setFixedHeight((compact ? 96 : 112) + kRoom);
+        connect(this, &QAbstractButton::pressed, this, [this]() { m_Press.to(1); });
+        connect(this, &QAbstractButton::released, this, [this]() { m_Press.to(0); });
     }
     bool kb = false;
     bool here = false;
     bool wait = false;
 
 protected:
+    bool event(QEvent* e) override
+    {
+        if (e->type() == QEvent::HoverEnter || e->type() == QEvent::HoverLeave) {
+            m_Hover.to(e->type() == QEvent::HoverEnter && !wait ? 1 : 0);
+        }
+        return QAbstractButton::event(e);
+    }
+
     void paintEvent(QPaintEvent*) override
     {
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing);
         const qreal radius = kFluent ? 6 : 12;
-        const QRectF box = QRectF(rect()).adjusted(1.5, 1.5, -1.5, -1.5);
+        // hover lifts the card 2 px with a soft shadow, a press shrinks it a little
+        const qreal hover = m_Hover.now();
+        const qreal scale = 1 - 0.03 * m_Press.now();
+        const QRectF base = QRectF(rect()).adjusted(1.5, kRoom - 1.5, -1.5, -1.5);
+        p.translate(base.center());
+        p.scale(scale, scale);
+        p.translate(-base.center() + QPointF(0, -2 * hover));
+        for (int i = 1; i <= 3 && hover > 0; ++i) {
+            p.setPen(Qt::NoPen);
+            p.setBrush(QColor(0, 0, 0, static_cast<int>(10 * hover)));
+            p.drawRoundedRect(base.adjusted(-i, -i + 4, i, i + 2), radius + i, radius + i);
+        }
+        const QRectF box = base;
         const QColor accent = palette().color(QPalette::Highlight);
         const QColor text = palette().color(QPalette::WindowText);
         if (wait) {
@@ -313,6 +360,7 @@ protected:
         }
         p.drawRoundedRect(box, radius, radius);
 
+        p.translate(0, kRoom);
         const int iconSize = m_Compact ? 28 : 34;
         QColor iconColor = text;
         if (wait) {
@@ -336,9 +384,12 @@ protected:
     }
 
 private:
+    static constexpr int kRoom = 4;   // headroom for the hover lift
     Ic m_Icon;
     QString m_Sub;
     bool m_Compact;
+    Ease m_Hover{this, 200};
+    Ease m_Press{this, 120};
 };
 
 // Round toggle with a caption under it (home page quick settings)
@@ -352,6 +403,8 @@ public:
         setChecked(on);
         setCursor(Qt::PointingHandCursor);
         setFixedSize(68, 62);
+        connect(this, &QAbstractButton::pressed, this, [this]() { m_Press.to(1); });
+        connect(this, &QAbstractButton::released, this, [this]() { m_Press.to(0); });
     }
 
 protected:
@@ -362,13 +415,14 @@ protected:
         if (!isEnabled()) {
             p.setOpacity(0.4);
         }
-        const QRectF circle((width() - 40) / 2.0, 0, 40, 40);
+        const qreal d = 40 * (1 - 0.08 * m_Press.now());
+        const QRectF circle((width() - d) / 2.0, (40 - d) / 2.0, d, d);
         QColor off = palette().color(QPalette::WindowText);
         off.setAlphaF(isDown() ? 0.2 : 0.12);
         p.setPen(Qt::NoPen);
         p.setBrush(isChecked() ? palette().color(QPalette::Highlight) : off);
         p.drawEllipse(circle);
-        drawIcon(p, m_Icon, circle.adjusted(11, 11, -11, -11),
+        drawIcon(p, m_Icon, circle.adjusted(d * 0.275, d * 0.275, -d * 0.275, -d * 0.275),
                  isChecked() ? QColor(Qt::white) : palette().color(QPalette::WindowText));
         p.setFont(smallFont(font()));
         p.setPen(secondaryColor(palette()));
@@ -377,6 +431,56 @@ protected:
 
 private:
     Ic m_Icon;
+    Ease m_Press{this, 150};
+};
+
+// The round button between two device cards: turns half a circle, then runs the swap
+class SwapButton : public QAbstractButton
+{
+public:
+    explicit SwapButton(QWidget* parent = nullptr) : QAbstractButton(parent)
+    {
+        setFixedSize(32, 32);
+        setCursor(Qt::PointingHandCursor);
+        setAttribute(Qt::WA_Hover);
+        m_Turn.setEasingCurve(QEasingCurve::OutBack);
+    }
+    Ease m_Turn{this, 500};
+
+protected:
+    bool event(QEvent* e) override
+    {
+        if (e->type() == QEvent::HoverEnter || e->type() == QEvent::HoverLeave) {
+            m_Hover.to(e->type() == QEvent::HoverEnter ? 1 : 0);
+        }
+        return QAbstractButton::event(e);
+    }
+    void paintEvent(QPaintEvent*) override
+    {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        if (!isEnabled()) {
+            p.setOpacity(0.4);
+        }
+        const QColor accent = palette().color(QPalette::Highlight);
+        QColor rest = palette().color(QPalette::WindowText);
+        rest.setAlphaF(0.12);
+        const qreal hover = m_Hover.now();
+        QColor fill;
+        fill.setRgbF(rest.redF() + (accent.redF() - rest.redF()) * hover,
+                     rest.greenF() + (accent.greenF() - rest.greenF()) * hover,
+                     rest.blueF() + (accent.blueF() - rest.blueF()) * hover,
+                     rest.alphaF() + (1 - rest.alphaF()) * hover);
+        p.setPen(Qt::NoPen);
+        p.setBrush(fill);
+        p.drawEllipse(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5));
+        p.translate(width() / 2.0, height() / 2.0);
+        p.rotate(180 * m_Turn.now());
+        drawIcon(p, Ic::Swap, QRectF(-9, -9, 18, 18), hover > 0.5 ? QColor(Qt::white) : palette().color(QPalette::WindowText));
+    }
+
+private:
+    Ease m_Hover{this, 200};
 };
 
 // ---- small layout helpers ----
@@ -552,8 +656,7 @@ TrayPopover::TrayPopover(MainWindow& mainWindow) :
 {
     setWindowTitle(QStringLiteral("InputLeafPlus"));
     setWindowIcon(mainWindow.windowIcon());
-    setMinimumSize(360, 420);
-    resize(400, 640);
+    setFixedWidth(kWindowWidth);
     setStyleSheet(QStringLiteral(
         "QScrollArea, QScrollArea > QWidget > QWidget#page { background: transparent; }"
         "QFrame[seg=\"true\"] { background: palette(midlight); border-radius: 8px; }"
@@ -578,6 +681,13 @@ TrayPopover::TrayPopover(MainWindow& mainWindow) :
     m_Scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_Scroll->viewport()->setAutoFillBackground(false);
     layout->addWidget(m_Scroll);
+
+    m_HeightAnim = new QVariantAnimation(this);
+    m_HeightAnim->setDuration(kMotionMs);
+    m_HeightAnim->setEasingCurve(QEasingCurve::OutCubic);
+    connect(m_HeightAnim, &QVariantAnimation::valueChanged, this, [this](const QVariant& v) {
+        setFixedHeight(v.toInt());
+    });
 
     m_RestartTimer = new QTimer(this);
     m_RestartTimer->setSingleShot(true);
@@ -658,25 +768,126 @@ void TrayPopover::refresh()
 void TrayPopover::push(const QString& page)
 {
     m_Stack << page;
-    showTop();
+    showTop(1);
 }
 
 void TrayPopover::pop()
 {
     if (m_Stack.size() > 1) {
         m_Stack.removeLast();
-        showTop();
+        showTop(-1);
     }
 }
 
-void TrayPopover::showTop()
+void TrayPopover::showTop(int direction)
 {
+    const bool animate = direction != 0 && isVisible();
+    QPixmap before;
+    if (animate && m_Scroll->widget() != nullptr) {
+        before = m_Scroll->viewport()->grab();
+    }
     rebuildBar();
     // the clicked control may live on the page being replaced: delete it later
     if (QWidget* old = m_Scroll->takeWidget()) {
         old->deleteLater();
     }
-    m_Scroll->setWidget(buildPage(m_Stack.last()));
+    QWidget* page = buildPage(m_Stack.last());
+    m_Scroll->setWidget(page);
+
+    // the window is as tall as the page (up to the screen), top edge fixed, bottom moving
+    QLayout* layout = page->layout();
+    const int contentHeight = layout->hasHeightForWidth() ? layout->heightForWidth(kWindowWidth)
+                                                          : page->sizeHint().height();
+    QScreen* screen = isVisible() ? this->screen() : QGuiApplication::primaryScreen();
+    const int target = std::min(kBarHeight + contentHeight, screen->availableGeometry().height() - 80);
+    m_HeightAnim->stop();
+    if (isVisible() && target != height()) {
+        m_HeightAnim->setStartValue(height());
+        m_HeightAnim->setEndValue(target);
+        m_HeightAnim->start();
+    } else {
+        setFixedHeight(target);
+    }
+
+    if (!before.isNull()) {
+        page->resize(kWindowWidth, std::max(contentHeight, m_Scroll->viewport()->height()));
+        slide(before, page->grab(), direction);
+        fadeIn(m_Bar, 220);
+    }
+}
+
+// push: the new page comes in from the right while the old one drifts left and fades;
+// pop is the same played backwards. Drawn from snapshots on a cover over the page area.
+void TrayPopover::slide(const QPixmap& from, const QPixmap& to, int direction)
+{
+    delete m_Slide;
+    auto* cover = new QWidget(this);
+    m_Slide = cover;
+    auto* anim = new QVariantAnimation(cover);
+    anim->setDuration(kMotionMs);
+    anim->setEasingCurve(QEasingCurve::OutCubic);
+    anim->setStartValue(0.0);
+    anim->setEndValue(1.0);
+    const QColor background = palette().color(QPalette::Window);
+    struct Painter : QObject {
+        using QObject::QObject;
+        bool eventFilter(QObject* o, QEvent* e) override
+        {
+            if (e->type() == QEvent::Paint) {
+                paint(static_cast<QWidget*>(o));
+                return true;
+            }
+            return false;
+        }
+        std::function<void(QWidget*)> paint;
+    };
+    auto* painter = new Painter(cover);
+    painter->paint = [anim, from, to, direction, background](QWidget* w) {
+        const qreal t = anim->currentValue().isValid() ? anim->currentValue().toReal() : 0.0;
+        const qreal width = w->width();
+        QPainter p(w);
+        p.fillRect(w->rect(), background);
+        if (direction > 0) {
+            p.setOpacity(1 - t);
+            p.drawPixmap(QPointF(-0.28 * width * t, 0), from);
+            p.setOpacity(1);
+            p.drawPixmap(QPointF(width * (1 - t), 0), to);
+        } else {
+            p.setOpacity(t);
+            p.drawPixmap(QPointF(-0.28 * width * (1 - t), 0), to);
+            p.setOpacity(1);
+            p.drawPixmap(QPointF(width * t, 0), from);
+        }
+    };
+    cover->installEventFilter(painter);
+    const auto follow = [this, cover]() {
+        cover->setGeometry(0, m_Scroll->y(), width(), height() - m_Scroll->y());
+        cover->update();
+    };
+    connect(anim, &QVariantAnimation::valueChanged, cover, follow);
+    connect(anim, &QVariantAnimation::finished, cover, [this, cover]() {
+        if (m_Slide == cover) {
+            m_Slide = nullptr;
+        }
+        cover->deleteLater();
+    });
+    follow();
+    cover->show();
+    cover->raise();
+    anim->start();
+}
+
+void TrayPopover::fadeIn(QWidget* widget, int ms)
+{
+    auto* effect = new QGraphicsOpacityEffect(widget);
+    effect->setOpacity(0);
+    widget->setGraphicsEffect(effect);
+    auto* anim = new QPropertyAnimation(effect, "opacity", effect);
+    anim->setDuration(ms);
+    anim->setStartValue(0.0);
+    anim->setEndValue(1.0);
+    connect(anim, &QPropertyAnimation::finished, widget, [widget]() { widget->setGraphicsEffect(nullptr); });
+    anim->start();
 }
 
 void TrayPopover::rebuildBar()
@@ -869,22 +1080,17 @@ void TrayPopover::buildHome(QVBoxLayout* page)
     }
     if (two) {
         const bool canSwap = devices.size() == 2 && devices[1].page != QLatin1String("tab");
-        auto* swap = new QPushButton;
-        swap->setObjectName(QStringLiteral("back"));
-        swap->setFixedSize(32, 32);
-        swap->setCursor(Qt::PointingHandCursor);
+        auto* swap = new SwapButton;
         swap->setToolTip(tr("키보드 쓰는 PC 바꾸기"));
         swap->setEnabled(canSwap);
-        QPixmap pm(QSize(40, 40) * devicePixelRatioF());
-        pm.setDevicePixelRatio(devicePixelRatioF());
-        pm.fill(Qt::transparent);
-        {
-            QPainter p(&pm);
-            drawIcon(p, Ic::Swap, QRectF(0, 0, 40, 40), palette().color(QPalette::WindowText));
-        }
-        swap->setIcon(QIcon(pm));
-        swap->setIconSize(QSize(18, 18));
-        connect(swap, &QPushButton::clicked, this, [this]() { runOutside([this]() { m_Main.beginSwap(); }); });
+        connect(swap, &QAbstractButton::clicked, this, [this, swap]() {
+            if (swap->m_Turn.state() == QAbstractAnimation::Running) {
+                return;
+            }
+            swap->m_Turn.to(1);
+            // the swap rebuilds this page, so it starts once the turn has played
+            QTimer::singleShot(450, this, [this]() { m_Main.beginSwap(); });
+        });
         grid->addWidget(swap, 0, 1, Qt::AlignCenter);
         grid->setColumnStretch(0, 1);
         grid->setColumnStretch(2, 1);
@@ -984,7 +1190,7 @@ void TrayPopover::buildThisDevice(QVBoxLayout* page)
         m_Main.setServerMode(index == 0);
         m_Main.saveSettings();
         restartSoon(false);
-        QTimer::singleShot(0, this, &TrayPopover::showTop);
+        QTimer::singleShot(0, this, [this]() { showTop(); });
     }));
     roleLayout->addWidget(secondary(serverRole()
         ? tr("이 PC 키보드·마우스를 다른 기기와 함께 씁니다 (서버).")
@@ -997,7 +1203,7 @@ void TrayPopover::buildThisDevice(QVBoxLayout* page)
                 m_Main.ui_->m_pCheckBoxAutoConfig->setChecked(index == 0);   // may refuse without Bonjour
                 m_Main.saveSettings();
                 restartSoon(false);
-                QTimer::singleShot(0, this, &TrayPopover::showTop);
+                QTimer::singleShot(0, this, [this]() { showTop(); });
             })));
         if (!autoFind) {
             addToCard(role, makeRow(tr("키보드 쓰는 PC의 IP"), QString(),
@@ -1097,7 +1303,7 @@ void TrayPopover::buildPeer(QVBoxLayout* page, const QString& screenName)
                 s->modifiers() = KeyboardSettingsDialog::preset(static_cast<Mode>(index));
                 saved();
             }
-            QTimer::singleShot(0, this, &TrayPopover::showTop);
+            QTimer::singleShot(0, this, [this]() { showTop(); });
         }));
     modeLayout->addWidget(secondary(mode == Mode::ByPosition
         ? tr("스페이스 옆 키끼리 맞춥니다: 윈도우 Alt ↔ 맥 ⌘, Windows 키 ↔ ⌥ Option")
@@ -1497,7 +1703,7 @@ void TrayPopover::buildPhone(QVBoxLayout* page)
         m_Main.appConfig().setPhoneEnabled(on);
         m_Main.appConfig().saveSettings();
         m_Main.updatePhoneServer();
-        QTimer::singleShot(0, this, &TrayPopover::showTop);   // shows or hides the address
+        QTimer::singleShot(0, this, [this]() { showTop(); });   // shows or hides the address
     })));
     addToCard(card, makeRow(tr("PIN"), tr("4~16자"), makeField(config.phonePin(), 90, [this](const QString& pin) {
         if (pin.size() < 4 || pin.size() > 16) {
@@ -1560,7 +1766,7 @@ void TrayPopover::buildPairing(QVBoxLayout* page)
     connect(fresh, &QPushButton::clicked, this, [this, applied]() {
         m_Main.appConfig().setPeerPairingCode(peerlink::generatePairingCode());
         applied();
-        QTimer::singleShot(0, this, &TrayPopover::showTop);
+        QTimer::singleShot(0, this, [this]() { showTop(); });
     });
     h->addWidget(copy);
     h->addWidget(fresh);
@@ -1575,7 +1781,7 @@ void TrayPopover::buildPairing(QVBoxLayout* page)
         }
         m_Main.appConfig().setPeerPairingCode(text);
         applied();
-        QTimer::singleShot(0, this, &TrayPopover::showTop);
+        QTimer::singleShot(0, this, [this]() { showTop(); });
         return true;
     })));
 }
@@ -1665,6 +1871,9 @@ void TrayPopover::buildGeneral(QVBoxLayout* page)
     addToCard(card, makeRow(tr("앱을 켜면 바로 연결 시작"), QString(), makeSwitch(config.getAutoStart(), [this](bool on, ToggleSwitch*) {
         m_Main.appConfig().setAutoStart(on);
         m_Main.appConfig().saveSettings();
+#if defined(Q_OS_WIN)
+        restartSoon(false);   // re-sends the command, so the service learns whether to connect at boot
+#endif
     })));
     addToCard(card, makeRow(tr("앱을 켤 때 창 띄우지 않기"), QString(), makeSwitch(config.getAutoHide(), [this](bool on, ToggleSwitch*) {
         m_Main.appConfig().setAutoHide(on);
@@ -1746,7 +1955,7 @@ void TrayPopover::buildAdvanced(QVBoxLayout* page)
                 (on ? m_Main.ui_->m_pRadioExternalConfig : m_Main.ui_->m_pRadioInternalConfig)->setChecked(true);
                 m_Main.saveSettings();
                 restartSoon(true);
-                QTimer::singleShot(0, this, &TrayPopover::showTop);
+                QTimer::singleShot(0, this, [this]() { showTop(); });
             })));
         if (external) {
             auto* browse = new QPushButton(tr("찾기"));

@@ -103,7 +103,7 @@ void IpcClient::sendHello()
     stream.writeRawData(typeBuf, 1);
 }
 
-void IpcClient::sendCommand(const QString& command, ElevateMode const elevate)
+void IpcClient::sendCommand(const QString& command, ElevateMode const elevate, bool remember)
 {
     QDataStream stream(m_Socket);
 
@@ -120,7 +120,7 @@ void IpcClient::sendCommand(const QString& command, ElevateMode const elevate)
 
     char elevateBuf[1];
     // Refer to enum ElevateMode documentation for why this flag is mapped this way
-    elevateBuf[0] = (elevate == ElevateAlways) ? 1 : 0;
+    elevateBuf[0] = static_cast<char>(((elevate == ElevateAlways) ? 1 : 0) | (remember ? 0 : 2));
     stream.writeRawData(elevateBuf, 1);
 }
 

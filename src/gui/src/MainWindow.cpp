@@ -1040,7 +1040,8 @@ void MainWindow::start_cmd_app()
     if (serviceMode)
     {
         QString command(app + " " + args.join(" "));
-        m_IpcClient.sendCommand(command, appConfig().elevateMode());
+        // "start when the app opens" off: the Windows service must not connect at boot without the app
+        m_IpcClient.sendCommand(command, appConfig().elevateMode(), appConfig().getAutoStart());
     }
 }
 

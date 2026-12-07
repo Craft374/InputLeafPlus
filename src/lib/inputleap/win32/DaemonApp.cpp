@@ -317,8 +317,8 @@ void DaemonApp::handle_ipc_message(const Event& e)
 
             try {
                 // store command in system settings. this is used when the daemon
-                // next starts.
-                ARCH->setting("Command", command);
+                // next starts (boot), so only when the GUI starts the connection by itself too.
+                ARCH->setting("Command", cm.remember() ? command : std::string());
 
                 // TODO: it would be nice to store bools/ints...
                 ARCH->setting("Elevate", std::string(cm.elevate() ? "1" : "0"));

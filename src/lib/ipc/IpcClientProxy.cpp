@@ -152,7 +152,8 @@ IpcCommandMessage IpcClientProxy::parseCommand()
     ProtocolUtil::readf(stream_.get(), kIpcMsgCommand + 4, &command, &elevate);
 
     // must be deleted by event handler.
-    return IpcCommandMessage(command, elevate != 0);
+    // bit 0: elevate, bit 1: don't remember for the next service start
+    return IpcCommandMessage(command, (elevate & 1) != 0, (elevate & 2) == 0);
 }
 
 void

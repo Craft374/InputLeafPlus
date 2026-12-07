@@ -59,10 +59,11 @@ IpcLogLineMessage::~IpcLogLineMessage()
 {
 }
 
-IpcCommandMessage::IpcCommandMessage(const std::string& command, bool elevate) :
+IpcCommandMessage::IpcCommandMessage(const std::string& command, bool elevate, bool remember) :
     IpcMessage(kIpcCommand),
     m_command(command),
-    m_elevate(elevate)
+    m_elevate(elevate),
+    m_remember(remember)
 {
 }
 

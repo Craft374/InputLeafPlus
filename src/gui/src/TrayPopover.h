@@ -9,6 +9,7 @@
 
 #pragma once
 
+#include <QPointer>
 #include <QRect>
 #include <QStringList>
 #include <QWidget>
@@ -48,7 +49,9 @@ protected:
 private:
     void push(const QString& page);
     void pop();
-    void showTop();
+    void showTop(int direction = 0);   // 1 = pushed, -1 = popped: slides; 0 = in place
+    void slide(const QPixmap& from, const QPixmap& to, int direction);
+    static void fadeIn(QWidget* widget, int ms);
     void rebuildBar();
     // after the click handler returns: dialogs opened from it may rebuild the page that holds it
     void runOutside(const std::function<void()>& action);
@@ -82,6 +85,8 @@ private:
     QScrollArea* m_Scroll = nullptr;
     QStringList m_Stack;
     bool m_Placed = false;
+    class QVariantAnimation* m_HeightAnim = nullptr;
+    QPointer<QWidget> m_Slide;   // the cover playing a page slide, if any
     QTimer* m_RestartTimer = nullptr;
     bool m_RestartServerOnly = true;
 };

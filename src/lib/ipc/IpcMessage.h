@@ -72,7 +72,8 @@ private:
 
 class IpcCommandMessage : public IpcMessage {
 public:
-    IpcCommandMessage(const std::string& command, bool elevate);
+    // remember = false: run it now, but don't start it again when the service next starts (boot)
+    IpcCommandMessage(const std::string& command, bool elevate, bool remember = true);
     virtual ~IpcCommandMessage();
 
     //! Gets the command.
@@ -81,9 +82,12 @@ public:
     //! Gets whether or not the process should be elevated on MS Windows.
     bool elevate() const { return m_elevate; }
 
+    bool remember() const { return m_remember; }
+
 private:
     std::string m_command;
     bool m_elevate;
+    bool m_remember;
 };
 
 } // namespace inputleap

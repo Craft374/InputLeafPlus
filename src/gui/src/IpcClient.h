@@ -35,7 +35,8 @@ public:
     virtual ~IpcClient();
 
     void sendHello();
-    void sendCommand(const QString& command, ElevateMode elevate);
+    // remember = false: the service forgets the command, so it doesn't connect at the next boot
+    void sendCommand(const QString& command, ElevateMode elevate, bool remember = true);
     bool sendShutdown();
     void connectToHost();
     void disconnectFromHost();
