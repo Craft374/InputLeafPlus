@@ -18,6 +18,7 @@
 #pragma once
 
 #include <QDialog>
+#include <QTextDocument>
 #include <memory>
 
 namespace Ui
@@ -34,6 +35,7 @@ class LogWindow : public QDialog
         ~LogWindow() override;
 
         void startNewInstance();
+        QTextDocument* document() const;
 
         void appendRaw(const QString& text);
         void appendInfo(const QString& text);

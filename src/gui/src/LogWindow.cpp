@@ -53,6 +53,11 @@ LogWindow::LogWindow(QWidget *parent) :
     timer->start(LOGWINDOW_REFRESH_MSECS);
 }
 
+QTextDocument* LogWindow::document() const
+{
+    return ui_->m_pLogOutput->document();
+}
+
 void LogWindow::startNewInstance()
 {
     // put a space between last log output and new instance.

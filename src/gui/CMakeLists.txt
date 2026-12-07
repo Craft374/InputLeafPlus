@@ -38,7 +38,6 @@ set(GUI_COMMON_HEADER_FILES
 set(GUI_SOURCE_FILES
     src/AboutDialog.cpp
     src/ActionDialog.cpp
-    src/AddClientDialog.cpp
     src/AppConfig.cpp
     src/AppLocale.cpp
     src/BaseConfig.cpp
@@ -78,7 +77,6 @@ set(GUI_SOURCE_FILES
 set(GUI_HEADER_FILES
     src/AboutDialog.h
     src/ActionDialog.h
-    src/AddClientDialog.h
     src/AppConfig.h
     src/AppConnectionState.h
     src/AppLocale.h
@@ -121,7 +119,6 @@ set(GUI_HEADER_FILES
 set(GUI_UI_FILES
     src/AboutDialog.ui
     src/ActionDialog.ui
-    src/AddClientDialog.ui
     src/HotkeyDialog.ui
     src/LogWindow.ui
     src/MainWindow.ui

@@ -9,7 +9,12 @@
 
 #include "TrayPopover.h"
 
+#include "Action.h"
+#include "ActionDialog.h"
+#include "Hotkey.h"
+#include "HotkeyDialog.h"
 #include "KeyboardSettingsDialog.h"
+#include "LogWindow.h"
 #include "MainWindow.h"
 #include "PeerLink.h"
 #include "PhoneServer.h"
@@ -44,7 +49,10 @@
 #include <QUrl>
 #include <QVBoxLayout>
 #include <QVariantAnimation>
+#include <QFontDatabase>
 #include <QGraphicsOpacityEffect>
+#include <QPlainTextEdit>
+#include <QScrollBar>
 #include <QPropertyAnimation>
 
 #include <cmath>
@@ -56,16 +64,20 @@ constexpr bool kFluent = true;     // Windows 11 look: square-ish corners, plain
 #else
 constexpr bool kFluent = false;
 #endif
-constexpr int kBarHeight = 44;
-constexpr int kWindowWidth = 380;
-constexpr int kMotionMs = 380;   // page slide and height change, like the mockup
+constexpr int kMotionMs = 380;   // sub page slide, like the mockup
 
 const QColor kGreen = kFluent ? QColor(0x0f, 0x7b, 0x0f) : QColor(0x30, 0xc7, 0x59);
 const QColor kOrange(0xff, 0x9f, 0x0a);
 
 // ---- one line-icon set, drawn on a 24x24 grid (no Qt Svg dependency) ----
 enum class Ic { Laptop, Desktop, Tablet, Phone, Clip, Game, Kb, Swap, Sliders, Screens, Cmd, Link, Doc,
-                Gear, More, Mouse, FKey, Back, Plus };
+                Gear, More, Mouse, FKey, Back, Plus, Home, Power };
+
+#if defined(Q_OS_MAC)
+constexpr Ic kThisIcon = Ic::Laptop, kOtherIcon = Ic::Desktop;
+#else
+constexpr Ic kThisIcon = Ic::Desktop, kOtherIcon = Ic::Laptop;
+#endif
 
 void drawIcon(QPainter& p, Ic ic, const QRectF& r, const QColor& c)
 {
@@ -117,6 +129,8 @@ void drawIcon(QPainter& p, Ic ic, const QRectF& r, const QColor& c)
     case Ic::FKey: rr(4, 4, 16, 16, 3); poly({{10, 16}, {10, 8}, {15, 8}}); ln(10, 12, 14, 12); break;
     case Ic::Back: poly({{14.5, 5.5}, {8, 12}, {14.5, 18.5}}); break;
     case Ic::Plus: ln(12, 5, 12, 19); ln(5, 12, 19, 12); break;
+    case Ic::Home: poly({{3, 11}, {12, 4}, {21, 11}}); poly({{5.5, 9.5}, {5.5, 20}, {18.5, 20}, {18.5, 9.5}}); break;
+    case Ic::Power: ln(12, 3, 12, 11); p.drawArc(QRectF(4, 5, 16, 16), 125 * 16, 290 * 16); break;
     }
     p.restore();
 }
@@ -483,6 +497,184 @@ private:
     Ease m_Hover{this, 200};
 };
 
+// A row of the left menu: icon (in a coloured square on macOS), label; checked = the open section
+class NavItem : public QAbstractButton
+{
+public:
+    NavItem(Ic icon, QColor color, const QString& text, QWidget* parent = nullptr) :
+        QAbstractButton(parent), m_Icon(icon), m_Color(color)
+    {
+        setText(text);
+        setCursor(Qt::PointingHandCursor);
+        setAttribute(Qt::WA_Hover);
+        setFixedHeight(32);
+    }
+    QSize sizeHint() const override { return QSize(200, 32); }
+
+protected:
+    void paintEvent(QPaintEvent*) override
+    {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        const QColor accent = palette().color(QPalette::Highlight);
+        QColor text = palette().color(QPalette::WindowText);
+        const QRectF box = QRectF(rect()).adjusted(0, 1, 0, -1);
+        if (isChecked()) {
+            if (kFluent) {
+                QColor fill = text;
+                fill.setAlphaF(0.07);
+                p.setPen(Qt::NoPen);
+                p.setBrush(fill);
+                p.drawRoundedRect(box, 4, 4);
+                p.setBrush(accent);
+                p.drawRoundedRect(QRectF(box.left(), box.center().y() - 8, 3, 16), 1.5, 1.5);
+            } else {
+                p.setPen(Qt::NoPen);
+                p.setBrush(accent);
+                p.drawRoundedRect(box, 7, 7);
+                text = Qt::white;
+            }
+        } else if (underMouse()) {
+            QColor hover = text;
+            hover.setAlphaF(0.05);
+            p.setPen(Qt::NoPen);
+            p.setBrush(hover);
+            p.drawRoundedRect(box, kFluent ? 4 : 7, 7);
+        }
+        const QRectF icon(10, (height() - 22) / 2.0, 22, 22);
+        if (kFluent) {
+            drawIcon(p, m_Icon, icon.adjusted(2, 2, -2, -2), m_Color == QColor(0xff, 0x3b, 0x30) ? m_Color : text);
+        } else {
+            p.setPen(Qt::NoPen);
+            p.setBrush(m_Color);
+            p.drawRoundedRect(icon, 6, 6);
+            drawIcon(p, m_Icon, icon.adjusted(4, 4, -4, -4), Qt::white);
+        }
+        p.setPen(text);
+        p.drawText(QRect(42, 0, width() - 48, height()), Qt::AlignLeft | Qt::AlignVCenter,
+                   fontMetrics().elidedText(this->text(), Qt::ElideRight, width() - 48));
+    }
+
+private:
+    Ic m_Icon;
+    QColor m_Color;
+};
+
+// The screen layout grid: drag a screen onto another cell to move it there (onto an occupied cell
+// swaps the two). Mouse handling is done by hand so it works the same on every platform.
+class LayoutGrid : public QWidget
+{
+public:
+    struct Cell { QString name; Ic icon = Ic::Desktop; bool me = false; };
+    LayoutGrid(int columns, int rows, QWidget* parent = nullptr) :
+        QWidget(parent), m_Columns(columns), m_Rows(rows), m_Cells(columns * rows)
+    {
+        setMouseTracking(true);
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        setFixedHeight(rows * 66 + 2 * kPad);
+    }
+    void set(int index, const Cell& cell) { m_Cells[index] = cell; }
+    std::function<void(int from, int to)> moved;
+
+protected:
+    void paintEvent(QPaintEvent*) override
+    {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        const QColor text = palette().color(QPalette::WindowText);
+        const QColor accent = palette().color(QPalette::Highlight);
+        QColor back = text;
+        back.setAlphaF(0.05);
+        p.setPen(Qt::NoPen);
+        p.setBrush(back);
+        p.drawRoundedRect(QRectF(rect()), kFluent ? 6 : 12, kFluent ? 6 : 12);
+        const int over = m_Drag >= 0 ? cellAt(m_Pos) : -1;
+        for (int i = 0; i < m_Cells.size(); ++i) {
+            const QRectF r = cellRect(i);
+            if (m_Cells[i].name.isEmpty() || i == m_Drag) {
+                QColor line = text;
+                line.setAlphaF(0.15);
+                p.setPen(QPen(i == over ? accent : line, 1.2, Qt::DashLine));
+                QColor fill = accent;
+                fill.setAlphaF(i == over ? 0.12 : 0.0);
+                p.setBrush(fill);
+                p.drawRoundedRect(r.adjusted(0.5, 0.5, -0.5, -0.5), 6, 6);
+                continue;
+            }
+            paintScreen(p, r, m_Cells[i], i == over);
+        }
+        if (m_Drag >= 0) {
+            p.setOpacity(0.85);
+            const QRectF r = cellRect(m_Drag).translated(m_Pos - m_Grab);
+            paintScreen(p, r, m_Cells[m_Drag], false);
+        }
+    }
+    void mousePressEvent(QMouseEvent* e) override
+    {
+        const int i = cellAt(e->pos());
+        if (i >= 0 && !m_Cells[i].name.isEmpty()) {
+            m_Drag = i;
+            m_Grab = e->pos();
+            m_Pos = e->pos();
+            setCursor(Qt::ClosedHandCursor);
+        }
+    }
+    void mouseMoveEvent(QMouseEvent* e) override
+    {
+        m_Pos = e->pos();
+        if (m_Drag < 0) {
+            const int i = cellAt(e->pos());
+            setCursor(i >= 0 && !m_Cells[i].name.isEmpty() ? Qt::OpenHandCursor : Qt::ArrowCursor);
+        }
+        update();
+    }
+    void mouseReleaseEvent(QMouseEvent* e) override
+    {
+        const int from = m_Drag;
+        const int to = cellAt(e->pos());
+        m_Drag = -1;
+        setCursor(Qt::ArrowCursor);
+        update();
+        if (from >= 0 && to >= 0 && to != from && moved) {
+            std::swap(m_Cells[from], m_Cells[to]);
+            moved(from, to);
+        }
+    }
+
+private:
+    static constexpr int kPad = 10, kGap = 6;
+    QRectF cellRect(int i) const
+    {
+        const qreal w = (width() - 2.0 * kPad - (m_Columns - 1) * kGap) / m_Columns;
+        const qreal h = (height() - 2.0 * kPad - (m_Rows - 1) * kGap) / m_Rows;
+        return QRectF(kPad + (i % m_Columns) * (w + kGap), kPad + (i / m_Columns) * (h + kGap), w, h);
+    }
+    int cellAt(const QPoint& pos) const
+    {
+        for (int i = 0; i < m_Cells.size(); ++i) {
+            if (cellRect(i).contains(pos)) return i;
+        }
+        return -1;
+    }
+    void paintScreen(QPainter& p, const QRectF& r, const Cell& c, bool over) const
+    {
+        const QColor accent = palette().color(QPalette::Highlight);
+        p.setPen(c.me || over ? QPen(accent, 2) : QPen(palette().color(QPalette::Midlight), 1));
+        p.setBrush(palette().color(QPalette::Base));
+        p.drawRoundedRect(r.adjusted(1, 1, -1, -1), 6, 6);
+        drawIcon(p, c.icon, QRectF(r.center().x() - 10, r.top() + 9, 20, 20), palette().color(QPalette::WindowText));
+        p.setPen(palette().color(QPalette::WindowText));
+        QFont f = smallFont(font());
+        p.setFont(f);
+        p.drawText(r.adjusted(4, 30, -4, -4), Qt::AlignHCenter | Qt::AlignTop,
+                   QFontMetrics(f).elidedText(c.name, Qt::ElideMiddle, static_cast<int>(r.width()) - 8));
+    }
+    int m_Columns, m_Rows;
+    QVector<Cell> m_Cells;
+    int m_Drag = -1;
+    QPoint m_Grab, m_Pos;
+};
+
 // ---- small layout helpers ----
 QLabel* secondary(const QString& text, QWidget* parent = nullptr)
 {
@@ -656,7 +848,8 @@ TrayPopover::TrayPopover(MainWindow& mainWindow) :
 {
     setWindowTitle(QStringLiteral("InputLeafPlus"));
     setWindowIcon(mainWindow.windowIcon());
-    setFixedWidth(kWindowWidth);
+    setMinimumSize(760, 500);
+    resize(900, 640);
     setStyleSheet(QStringLiteral(
         "QScrollArea, QScrollArea > QWidget > QWidget#page { background: transparent; }"
         "QFrame[seg=\"true\"] { background: palette(midlight); border-radius: 8px; }"
@@ -665,29 +858,64 @@ TrayPopover::TrayPopover(MainWindow& mainWindow) :
         "QFrame[seg=\"true\"] QPushButton:checked { background: palette(base); font-weight: 600; }"
         "QPushButton#back { border: none; border-radius: 13px; background: transparent; }"
         "QPushButton#back:hover { background: palette(midlight); }"
-        "QLabel#code { font-family: Menlo, Consolas, monospace; font-size: 22px; font-weight: 600; letter-spacing: 3px; }"));
+        "QLabel#code { font-family: Menlo, Consolas, monospace; font-size: 22px; font-weight: 600; letter-spacing: 3px; }"
+        "QWidget#dim { background: rgba(0, 0, 0, 70); }"
+        "QFrame#sheet { background: palette(window); border-radius: 14px; }"
+        "QPushButton[big=\"true\"] { padding: 16px 14px; border-radius: 10px; text-align: left; }"));
 
-    auto* layout = new QVBoxLayout(this);
+    auto* layout = new QHBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(0);
-    m_Bar = new QWidget;
-    m_Bar->setFixedHeight(kBarHeight);
-    layout->addWidget(m_Bar);
-    new QHBoxLayout(m_Bar);
-    m_Bar->layout()->setContentsMargins(14, 0, 12, 0);
+
+    m_Nav = new QWidget;
+    m_Nav->setFixedWidth(230);
+    m_Nav->setAutoFillBackground(true);
+    QPalette navPalette = m_Nav->palette();
+    const QColor window = palette().color(QPalette::Window);
+    navPalette.setColor(QPalette::Window, window.lightness() < 128 ? window.lighter(125) : window.darker(105));
+    m_Nav->setPalette(navPalette);
+    auto* nav = new QVBoxLayout(m_Nav);
+    nav->setContentsMargins(8, 10, 8, 10);
+    nav->setSpacing(1);
+    layout->addWidget(m_Nav);
+
+    auto* right = new QWidget;
+    auto* rightLayout = new QVBoxLayout(right);
+    rightLayout->setContentsMargins(0, 0, 0, 0);
+    rightLayout->setSpacing(0);
+    auto* header = new QWidget;
+    auto* headerLayout = new QHBoxLayout(header);
+    headerLayout->setContentsMargins(22, 14, 22, 8);
+    m_Back = new QPushButton;
+    m_Back->setObjectName(QStringLiteral("back"));
+    m_Back->setFixedSize(26, 26);
+    m_Back->setCursor(Qt::PointingHandCursor);
+    m_Back->setToolTip(tr("뒤로"));
+    QPixmap arrow(QSize(36, 36) * devicePixelRatioF());
+    arrow.setDevicePixelRatio(devicePixelRatioF());
+    arrow.fill(Qt::transparent);
+    {
+        QPainter p(&arrow);
+        drawIcon(p, Ic::Back, QRectF(0, 0, 36, 36), palette().color(QPalette::WindowText));
+    }
+    m_Back->setIcon(QIcon(arrow));
+    m_Back->setIconSize(QSize(18, 18));
+    connect(m_Back, &QPushButton::clicked, this, &TrayPopover::pop);
+    headerLayout->addWidget(m_Back);
+    m_Title = new QLabel;
+    QFont titleFont = m_Title->font();
+    titleFont.setBold(true);
+    titleFont.setPointSizeF(titleFont.pointSizeF() * 1.45);
+    m_Title->setFont(titleFont);
+    headerLayout->addWidget(m_Title, 1);
+    rightLayout->addWidget(header);
     m_Scroll = new QScrollArea;
     m_Scroll->setFrameShape(QFrame::NoFrame);
     m_Scroll->setWidgetResizable(true);
     m_Scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_Scroll->viewport()->setAutoFillBackground(false);
-    layout->addWidget(m_Scroll);
-
-    m_HeightAnim = new QVariantAnimation(this);
-    m_HeightAnim->setDuration(kMotionMs);
-    m_HeightAnim->setEasingCurve(QEasingCurve::OutCubic);
-    connect(m_HeightAnim, &QVariantAnimation::valueChanged, this, [this](const QVariant& v) {
-        setFixedHeight(v.toInt());
-    });
+    rightLayout->addWidget(m_Scroll, 1);
+    layout->addWidget(right, 1);
 
     m_RestartTimer = new QTimer(this);
     m_RestartTimer->setSingleShot(true);
@@ -738,6 +966,7 @@ void TrayPopover::showWindow()
 {
     if (!isVisible()) {
         m_Stack = {QStringLiteral("home")};
+        rebuildNav();
         showTop();
     }
     if (!m_Placed) {   // centered once; after that the window opens where it was left
@@ -747,6 +976,10 @@ void TrayPopover::showWindow()
     showNormal();   // also brings it back from the Dock / taskbar when minimized
     raise();
     activateWindow();
+    if (!m_WizardShown && !m_Main.appConfig().setupDone()) {
+        m_WizardShown = true;
+        showWizard();
+    }
 }
 
 void TrayPopover::runOutside(const std::function<void()>& action)
@@ -759,10 +992,21 @@ void TrayPopover::refresh()
     if (!isVisible()) {
         return;
     }
-    rebuildBar();
-    if (m_Stack.last() == QLatin1String("home")) {
+    rebuildNav();
+    if (m_Stack == QStringList{QStringLiteral("home")}) {
         showTop();
     }
+}
+
+void TrayPopover::select(const QString& section)
+{
+    if (m_Stack == QStringList{section}) {
+        return;
+    }
+    m_Stack = {section};
+    rebuildNav();
+    showTop();
+    fadeIn(m_Scroll->widget(), 180);
 }
 
 void TrayPopover::push(const QString& page)
@@ -781,38 +1025,22 @@ void TrayPopover::pop()
 
 void TrayPopover::showTop(int direction)
 {
-    const bool animate = direction != 0 && isVisible();
     QPixmap before;
-    if (animate && m_Scroll->widget() != nullptr) {
+    if (direction != 0 && isVisible() && m_Scroll->widget() != nullptr) {
         before = m_Scroll->viewport()->grab();
     }
-    rebuildBar();
+    m_Back->setVisible(m_Stack.size() > 1);
+    m_Title->setText(titleOf(m_Stack.last()));
     // the clicked control may live on the page being replaced: delete it later
     if (QWidget* old = m_Scroll->takeWidget()) {
         old->deleteLater();
     }
     QWidget* page = buildPage(m_Stack.last());
     m_Scroll->setWidget(page);
-
-    // the window is as tall as the page (up to the screen), top edge fixed, bottom moving
-    QLayout* layout = page->layout();
-    const int contentHeight = layout->hasHeightForWidth() ? layout->heightForWidth(kWindowWidth)
-                                                          : page->sizeHint().height();
-    QScreen* screen = isVisible() ? this->screen() : QGuiApplication::primaryScreen();
-    const int target = std::min(kBarHeight + contentHeight, screen->availableGeometry().height() - 80);
-    m_HeightAnim->stop();
-    if (isVisible() && target != height()) {
-        m_HeightAnim->setStartValue(height());
-        m_HeightAnim->setEndValue(target);
-        m_HeightAnim->start();
-    } else {
-        setFixedHeight(target);
-    }
-
     if (!before.isNull()) {
-        page->resize(kWindowWidth, std::max(contentHeight, m_Scroll->viewport()->height()));
+        page->resize(m_Scroll->viewport()->width(), std::max(page->sizeHint().height(), m_Scroll->viewport()->height()));
         slide(before, page->grab(), direction);
-        fadeIn(m_Bar, 220);
+        fadeIn(m_Title, 220);
     }
 }
 
@@ -821,7 +1049,7 @@ void TrayPopover::showTop(int direction)
 void TrayPopover::slide(const QPixmap& from, const QPixmap& to, int direction)
 {
     delete m_Slide;
-    auto* cover = new QWidget(this);
+    auto* cover = new QWidget(m_Scroll);
     m_Slide = cover;
     auto* anim = new QVariantAnimation(cover);
     anim->setDuration(kMotionMs);
@@ -861,7 +1089,7 @@ void TrayPopover::slide(const QPixmap& from, const QPixmap& to, int direction)
     };
     cover->installEventFilter(painter);
     const auto follow = [this, cover]() {
-        cover->setGeometry(0, m_Scroll->y(), width(), height() - m_Scroll->y());
+        cover->setGeometry(m_Scroll->rect());
         cover->update();
     };
     connect(anim, &QVariantAnimation::valueChanged, cover, follow);
@@ -890,62 +1118,96 @@ void TrayPopover::fadeIn(QWidget* widget, int ms)
     anim->start();
 }
 
-void TrayPopover::rebuildBar()
+void TrayPopover::rebuildNav()
 {
-    auto* h = static_cast<QHBoxLayout*>(m_Bar->layout());
-    while (QLayoutItem* item = h->takeAt(0)) {
+    auto* v = static_cast<QVBoxLayout*>(m_Nav->layout());
+    while (QLayoutItem* item = v->takeAt(0)) {
         if (item->widget() != nullptr) {
             item->widget()->hide();
-            item->widget()->deleteLater();   // may be the button whose click got us here
+            item->widget()->deleteLater();   // may be the item whose click got us here
         }
         delete item;
     }
-    if (m_Stack.last() == QLatin1String("home")) {
-        const int level = m_Main.statusLevel();
-        auto* dot = new QLabel;
-        dot->setFixedSize(8, 8);
-        const QColor color = level == 2 ? kGreen : level == 1 ? kOrange : palette().color(QPalette::Mid);
-        dot->setStyleSheet(QStringLiteral("background: %1; border-radius: 4px;").arg(color.name()));
-        h->addWidget(dot);
-        auto* title = new QLabel(QStringLiteral("InputLeafPlus"));
-        QFont f = title->font();
-        f.setBold(true);
-        f.setPointSizeF(f.pointSizeF() * 1.1);
-        title->setFont(f);
-        h->addWidget(title, 1);
-        const bool running = m_Main.connection_state() != AppConnectionState::DISCONNECTED;
-        h->addWidget(makeSwitch(running, [this](bool on, ToggleSwitch*) {
-            if (on) {
-                m_Main.refreshNetwork();
-                m_Main.start_cmd_app();
-            } else {
-                m_Main.stop_cmd_app();
-            }
-        }));
-        return;
-    }
-    auto* back = new QPushButton;
-    back->setObjectName(QStringLiteral("back"));
-    back->setFixedSize(26, 26);
-    back->setCursor(Qt::PointingHandCursor);
-    back->setToolTip(tr("뒤로"));
-    QPixmap arrow(QSize(36, 36) * devicePixelRatioF());
-    arrow.setDevicePixelRatio(devicePixelRatioF());
-    arrow.fill(Qt::transparent);
-    {
-        QPainter p(&arrow);
-        drawIcon(p, Ic::Back, QRectF(0, 0, 36, 36), palette().color(QPalette::WindowText));
-    }
-    back->setIcon(QIcon(arrow));
-    back->setIconSize(QSize(18, 18));
-    connect(back, &QPushButton::clicked, this, &TrayPopover::pop);
-    h->addWidget(back);
-    auto* title = new QLabel(titleOf(m_Stack.last()));
-    QFont f = title->font();
+
+    auto* head = new QWidget;
+    auto* h = new QHBoxLayout(head);
+    h->setContentsMargins(8, 2, 4, 10);
+    const int level = m_Main.statusLevel();
+    auto* dot = new QLabel;
+    dot->setFixedSize(9, 9);
+    const QColor color = level == 2 ? kGreen : level == 1 ? kOrange : palette().color(QPalette::Mid);
+    dot->setStyleSheet(QStringLiteral("background: %1; border-radius: 4px;").arg(color.name()));
+    dot->setToolTip(level == 2 ? tr("연결됨") : level == 1 ? tr("기다리는 중") : tr("꺼짐"));
+    h->addWidget(dot);
+    auto* name = new QLabel(QStringLiteral("InputLeafPlus"));
+    QFont f = name->font();
     f.setBold(true);
     f.setPointSizeF(f.pointSizeF() * 1.1);
-    title->setFont(f);
-    h->addWidget(title, 1);
+    name->setFont(f);
+    h->addWidget(name, 1);
+    const bool running = m_Main.connection_state() != AppConnectionState::DISCONNECTED;
+    h->addWidget(makeSwitch(running, [this](bool on, ToggleSwitch*) {
+        if (on) {
+            m_Main.refreshNetwork();
+            m_Main.start_cmd_app();
+        } else {
+            m_Main.stop_cmd_app();
+        }
+    }));
+    v->addWidget(head);
+
+    const QString section = m_Stack.isEmpty() ? QString() : m_Stack.first();
+    const auto item = [this, v, &section](const QString& key, Ic icon, QColor color, const QString& text) {
+        auto* b = new NavItem(icon, color, text);
+        b->setCheckable(true);
+        b->setChecked(section == key);
+        connect(b, &QAbstractButton::clicked, this, [this, key, b]() {
+            b->setChecked(true);
+            select(key);
+        });
+        v->addWidget(b);
+    };
+    const auto group = [v](const QString& text) {
+        auto* label = secondary(text);
+        QFont g = label->font();
+        g.setBold(true);
+        label->setFont(smallFont(g));
+        label->setContentsMargins(10, 12, 4, 3);
+        v->addWidget(label);
+    };
+
+    item(QStringLiteral("home"), Ic::Home, QColor(0x30, 0xc7, 0x59), tr("연결"));
+    // every other PC gets its own entry, so its settings are one click away
+    const QString me = m_Main.getScreenName();
+    if (serverRole()) {
+        for (const Screen& s : m_Main.serverConfig().screens()) {
+            if (!s.isNull() && s.name() != me && s.name() != TabBridge::screenName()) {
+                item(QStringLiteral("dev:") + s.name(), kOtherIcon, QColor(0x5e, 0x5c, 0xe6), s.name());
+            }
+        }
+    } else {
+        item(QStringLiteral("peer"), kOtherIcon, QColor(0x5e, 0x5c, 0xe6), titleOf(QStringLiteral("peer")));
+    }
+
+    group(tr("설정"));
+    item(QStringLiteral("layout"), Ic::Screens, QColor(0x0a, 0x84, 0xff), tr("화면 배치"));
+    item(QStringLiteral("keys"), Ic::Cmd, QColor(0x8e, 0x8e, 0x93), tr("단축키"));
+    item(QStringLiteral("clip"), Ic::Clip, QColor(0xff, 0x9f, 0x0a), tr("클립보드 · 파일"));
+    item(QStringLiteral("game"), Ic::Game, QColor(0xff, 0x37, 0x5f), tr("게임 · 입력"));
+    item(QStringLiteral("phone"), Ic::Phone, QColor(0x34, 0xc7, 0x59), tr("휴대폰"));
+#if defined(Q_OS_MAC)
+    item(QStringLiteral("tab"), Ic::Tablet, QColor(0x64, 0xd2, 0xff), tr("갤럭시 탭"));
+#endif
+    item(QStringLiteral("pair"), Ic::Link, QColor(0xbf, 0x5a, 0xf2), tr("키보드 PC 바꾸기"));
+    item(QStringLiteral("log"), Ic::Doc, QColor(0x63, 0x63, 0x66), tr("기록"));
+    item(QStringLiteral("general"), Ic::Gear, QColor(0x8e, 0x8e, 0x93), tr("일반"));
+    item(QStringLiteral("adv"), Ic::Sliders, QColor(0x8e, 0x8e, 0x93), tr("고급"));
+    v->addStretch(1);
+    auto* quit = new NavItem(Ic::Power, QColor(0xff, 0x3b, 0x30), tr("InputLeafPlus 종료"));
+    connect(quit, &QAbstractButton::clicked, this, [this]() {
+        runOutside([this]() { m_Main.ui_->m_pActionQuit->trigger(); });
+    });
+    v->addWidget(quit);
 }
 
 QString TrayPopover::titleOf(const QString& page) const
@@ -956,18 +1218,21 @@ QString TrayPopover::titleOf(const QString& page) const
     if (page.startsWith(QLatin1String("fix:"))) {
         return tr("문제 해결 · 별칭");
     }
+    if (page == QLatin1String("peer")) {
+        const QString host = m_Main.m_LivePeerAddress.isEmpty() ? m_Main.hostname() : m_Main.m_LivePeerAddress;
+        return host.isEmpty() ? tr("키보드 쓰는 PC") : host;
+    }
     static const QMap<QString, QString> titles = {
-        {QStringLiteral("this"), QString()},
-        {QStringLiteral("peer"), tr("키보드 쓰는 PC")},
+        {QStringLiteral("home"), tr("연결")},
         {QStringLiteral("tab"), tr("갤럭시 탭")},
         {QStringLiteral("usb"), tr("맥에서만 쓸 USB 장치")},
-        {QStringLiteral("settings"), tr("설정")},
         {QStringLiteral("layout"), tr("화면 배치")},
+        {QStringLiteral("keys"), tr("단축키")},
         {QStringLiteral("game"), tr("게임 · 입력")},
         {QStringLiteral("clip"), tr("클립보드 · 파일")},
         {QStringLiteral("phone"), tr("휴대폰 트랙패드")},
-        {QStringLiteral("pair"), tr("키보드 바꾸기 페어링")},
-        {QStringLiteral("log"), tr("문제 해결 기록")},
+        {QStringLiteral("pair"), tr("키보드 PC 바꾸기")},
+        {QStringLiteral("log"), tr("기록")},
         {QStringLiteral("general"), tr("일반")},
         {QStringLiteral("adv"), tr("고급")},
     };
@@ -986,17 +1251,16 @@ QWidget* TrayPopover::buildPage(const QString& name)
     auto* page = new QWidget;
     page->setObjectName(QStringLiteral("page"));
     auto* v = new QVBoxLayout(page);
-    v->setContentsMargins(14, 0, 14, 14);
+    v->setContentsMargins(22, 2, 22, 22);
     v->setSpacing(8);
     if (name == QLatin1String("home")) buildHome(v);
-    else if (name == QLatin1String("this")) buildThisDevice(v);
     else if (name == QLatin1String("peer")) buildPeer(v, QString());
     else if (name.startsWith(QLatin1String("dev:"))) buildPeer(v, name.mid(4));
     else if (name.startsWith(QLatin1String("fix:"))) buildFixes(v, name.mid(4));
     else if (name == QLatin1String("tab")) buildTab(v);
     else if (name == QLatin1String("usb")) buildUsb(v);
-    else if (name == QLatin1String("settings")) buildSettings(v);
     else if (name == QLatin1String("layout")) buildLayout(v);
+    else if (name == QLatin1String("keys")) buildHotkeys(v);
     else if (name == QLatin1String("game")) buildGame(v);
     else if (name == QLatin1String("clip")) buildClipboard(v);
     else if (name == QLatin1String("phone")) buildPhone(v);
@@ -1022,11 +1286,7 @@ bool TrayPopover::serverOnlyNotice(QVBoxLayout* page)
 void TrayPopover::buildHome(QVBoxLayout* page)
 {
     struct Device { QString page; QString name; QString sub; Ic icon; bool kb, here, wait; };
-#if defined(Q_OS_MAC)
-    const Ic thisIcon = Ic::Laptop, otherIcon = Ic::Desktop;
-#else
-    const Ic thisIcon = Ic::Desktop, otherIcon = Ic::Laptop;
-#endif
+    const Ic thisIcon = kThisIcon, otherIcon = kOtherIcon;
     const int level = m_Main.statusLevel();
     const bool running = m_Main.connection_state() != AppConnectionState::DISCONNECTED;
     const QString me = m_Main.getScreenName();
@@ -1064,7 +1324,9 @@ void TrayPopover::buildHome(QVBoxLayout* page)
         card->kb = d.kb && running;
         card->here = d.here && level == 2;
         card->wait = d.wait;
-        connect(card, &QAbstractButton::clicked, this, [this, p = d.page]() { push(p); });
+        connect(card, &QAbstractButton::clicked, this, [this, p = d.page]() {
+            select(p == QLatin1String("this") ? QStringLiteral("general") : p);
+        });
         if (two) {
             grid->addWidget(card, 0, i * 2);
         } else {
@@ -1075,7 +1337,7 @@ void TrayPopover::buildHome(QVBoxLayout* page)
         // a server whose layout has nobody else yet
         auto* card = new DeviceCard(otherIcon, tr("다른 PC"), tr("기다리는 중"), false, row);
         card->wait = true;
-        connect(card, &QAbstractButton::clicked, this, [this]() { push(QStringLiteral("layout")); });
+        connect(card, &QAbstractButton::clicked, this, [this]() { select(QStringLiteral("layout")); });
         grid->addWidget(card, 0, 2);
     }
     if (two) {
@@ -1149,11 +1411,6 @@ void TrayPopover::buildHome(QVBoxLayout* page)
     quick->addStretch();
     page->addSpacing(4);
     page->addLayout(quick);
-
-    QFrame* card = addCard(page);
-    auto* settings = new RowButton(Ic::Sliders, QColor(0x8e, 0x8e, 0x93), true, tr("설정"), QString(), card);
-    connect(settings, &QAbstractButton::clicked, this, [this]() { push(QStringLiteral("settings")); });
-    addToCard(card, settings);
 }
 
 // ---------------------------------------------------------------- this device
@@ -1204,50 +1461,6 @@ void TrayPopover::addRoleCard(QVBoxLayout* page)
                     return true;
                 })));
         }
-    }
-}
-
-void TrayPopover::buildThisDevice(QVBoxLayout* page)
-{
-    QFrame* nameCard = addCard(page);
-    addToCard(nameCard, makeRow(tr("이 기기 이름"), QString(),
-        makeField(m_Main.appConfig().screenName(), 150, [this](const QString& name) {
-            if (name.isEmpty()) {
-                return false;
-            }
-            m_Main.appConfig().setScreenName(name);
-            m_Main.appConfig().saveSettings();
-            restartSoon(false);
-            return true;
-        })));
-
-    addRoleCard(page);
-
-#if defined(Q_OS_MAC)
-    addSection(page, tr("맥 입력"));
-    QFrame* mac = addCard(page);
-    addToCard(mac, makeRow(tr("상단 키를 F1~F12로"), tr("이 맥이 키보드 쓰는 쪽일 때"),
-        makeSwitch(m_Main.appConfig().getMacMapFunctionKeys(), [this](bool on, ToggleSwitch*) {
-            m_Main.appConfig().setMacMapFunctionKeys(on);
-            m_Main.appConfig().saveSettings();
-            restartSoon(true);
-        })));
-    const int usbCount = m_Main.appConfig().macLocalInputDevice().split(QLatin1Char(','), Qt::SkipEmptyParts).size();
-    auto* usb = new RowButton(Ic::Mouse, QColor(0x30, 0xb0, 0xc7), true, tr("맥에서만 쓸 USB 장치"),
-                              tr("%1개").arg(usbCount), mac);
-    connect(usb, &QAbstractButton::clicked, this, [this]() { push(QStringLiteral("usb")); });
-    addToCard(mac, usb);
-#endif
-
-    if (serverRole()) {
-        auto* note = secondary(tr("지금 이 기기 키보드를 쓰는 중"));
-        note->setAlignment(Qt::AlignCenter);
-        page->addWidget(note);
-    } else {
-        auto* swap = new QPushButton(tr("이 기기 키보드로 바꾸기"));
-        swap->setDefault(true);
-        connect(swap, &QPushButton::clicked, this, [this]() { runOutside([this]() { m_Main.beginSwap(); }); });
-        page->addWidget(swap);
     }
 }
 
@@ -1513,80 +1726,32 @@ void TrayPopover::buildUsb(QVBoxLayout* page)
 }
 
 // ---------------------------------------------------------------- settings
-void TrayPopover::buildSettings(QVBoxLayout* page)
-{
-    page->addSpacing(2);
-    const auto link = [this](QFrame* card, Ic icon, QColor color, const QString& text, const QString& value,
-                             const std::function<void()>& action) {
-        auto* row = new RowButton(icon, color, true, text, value, card);
-        connect(row, &QAbstractButton::clicked, this, action);
-        addToCard(card, row);
-        return row;
-    };
-    const auto go = [this](const QString& p) { return [this, p]() { push(p); }; };
-    AppConfig& config = m_Main.appConfig();
-
-    QFrame* main = addCard(page);
-    link(main, Ic::Screens, QColor(0x5e, 0x5c, 0xe6), tr("화면 배치"), QString(), go(QStringLiteral("layout")));
-    link(main, Ic::Cmd, QColor(0x0a, 0x84, 0xff), tr("단축키"),
-         tr("%1개").arg(m_Main.serverConfig().hotkeys().size()), [this]() {
-        runOutside([this]() {
-            ServerConfigDialog dialog(&m_Main, m_Main.serverConfig(), m_Main.appConfig().screenName());
-            if (auto* tabs = dialog.findChild<QTabWidget*>(QStringLiteral("m_pTabWidget"))) {
-                tabs->setCurrentIndex(1);   // 단축키
-            }
-            if (dialog.exec() == QDialog::Accepted) {
-                m_Main.serverConfig().saveSettings();
-                restartSoon(true);
-            }
-        });
-    });
-    link(main, Ic::Game, QColor(0x34, 0xc7, 0x59), tr("게임 · 입력"),
-         m_Main.serverConfig().gameMode() ? tr("게임 모드 켬") : QString(), go(QStringLiteral("game")));
-    link(main, Ic::Clip, QColor(0xaf, 0x52, 0xde), tr("클립보드 · 파일"),
-         m_Main.serverConfig().clipboardSharing() ? tr("켬") : tr("끔"), go(QStringLiteral("clip")));
-    link(main, Ic::Phone, QColor(0xff, 0x9f, 0x0a), tr("휴대폰 트랙패드"),
-         config.phoneEnabled() ? tr("켬") : tr("끔"), go(QStringLiteral("phone")));
-#if defined(Q_OS_MAC)
-    link(main, Ic::Tablet, QColor(0x64, 0xd2, 0xff), tr("갤럭시 탭"),
-         config.tabEnabled() ? tr("켬") : tr("끔"), go(QStringLiteral("tab")));
-#endif
-
-    QFrame* help = addCard(page);
-    link(help, Ic::Link, QColor(0xbf, 0x5a, 0xf2), tr("키보드 바꾸기 페어링"),
-         config.peerLinkEnabled() ? tr("켬") : tr("끔"), go(QStringLiteral("pair")));
-    const int categories = config.logCategories().split(QLatin1Char(','), Qt::SkipEmptyParts).size();
-    link(help, Ic::Doc, QColor(0xff, 0x37, 0x5f), tr("문제 해결 기록"),
-         categories > 0 ? tr("%1개 켬").arg(categories) : tr("끔"), go(QStringLiteral("log")));
-
-    QFrame* app = addCard(page);
-    link(app, Ic::Gear, QColor(0x8e, 0x8e, 0x93), tr("일반"), QString(), go(QStringLiteral("general")));
-    link(app, Ic::More, QColor(0x63, 0x63, 0x66), tr("고급"), QString(), go(QStringLiteral("adv")));
-
-    QFrame* end = addCard(page);
-    const auto plain = [this, end](const QString& text, const std::function<void()>& action) {
-        auto* row = new RowButton(Ic::More, QColor(), false, text, QString(), end);
-        row->chevron = false;
-        connect(row, &QAbstractButton::clicked, this, action);
-        addToCard(end, row);
-        return row;
-    };
-    plain(tr("다시 시작"), [this]() {
-        m_Main.refreshNetwork();
-        m_Main.restart_cmd_app();
-    });
-    plain(tr("정보"), [this]() { runOutside([this]() { m_Main.on_m_pActionAbout_triggered(); }); });
-    plain(tr("InputLeafPlus 종료"), [this]() {
-        runOutside([this]() { m_Main.ui_->m_pActionQuit->trigger(); });
-    })->danger = true;
-}
-
 void TrayPopover::buildLayout(QVBoxLayout* page)
 {
     if (serverOnlyNotice(page)) {
         return;
     }
-    auto* edit = new QPushButton(tr("화면 배치 편집…"));
+    ServerConfig& config = m_Main.serverConfig();
+    const QString me = m_Main.getScreenName();
+    auto* screensGrid = new LayoutGrid(config.numColumns(), config.numRows());
+    for (int i = 0; i < static_cast<int>(config.screens().size()); ++i) {
+        const Screen& s = config.screens()[i];
+        if (!s.isNull()) {
+            const bool tab = s.name() == TabBridge::screenName();
+            screensGrid->set(i, {s.name() == me ? titleOf(QStringLiteral("this")) : tab ? tr("갤럭시 탭") : s.name(),
+                          s.name() == me ? kThisIcon : tab ? Ic::Tablet : kOtherIcon, s.name() == me});
+        }
+    }
+    screensGrid->moved = [this](int from, int to) {
+        auto& screens = m_Main.serverConfig().screens();
+        std::swap(screens[from], screens[to]);
+        m_Main.serverConfig().saveSettings();
+        restartSoon(true);
+    };
+    page->addWidget(secondary(tr("화면을 끌어서 실제 책상 위치대로 놓으세요. 놓는 즉시 적용됩니다.")));
+    page->addWidget(screensGrid);
+
+    auto* edit = new QPushButton(tr("화면 추가 · 이름 바꾸기…"));
     connect(edit, &QPushButton::clicked, this, [this]() {
         runOutside([this]() {
             ServerConfigDialog dialog(&m_Main, m_Main.serverConfig(), m_Main.appConfig().screenName());
@@ -1596,10 +1761,11 @@ void TrayPopover::buildLayout(QVBoxLayout* page)
             }
         });
     });
-    page->addWidget(secondary(tr("화면을 끌어서 실제 모니터 위치대로 놓습니다.")));
-    page->addWidget(edit);
+    auto* editRow = new QHBoxLayout;
+    editRow->addStretch();
+    editRow->addWidget(edit);
+    page->addLayout(editRow);
 
-    ServerConfig& config = m_Main.serverConfig();
     const auto saved = [this]() {
         m_Main.serverConfig().saveSettings();
         restartSoon(true);
@@ -1646,7 +1812,82 @@ void TrayPopover::buildLayout(QVBoxLayout* page)
             m_Main.serverConfig().setSwitchCornerSize(v);
             saved();
         }), QStringLiteral("px"))));
-    page->addWidget(secondary(tr("기기마다 다르게 정하려면 첫 화면의 그 기기 카드에서 정합니다.")));
+    page->addWidget(secondary(tr("기기마다 다르게 정하려면 왼쪽 메뉴에서 그 기기를 고릅니다.")));
+}
+
+void TrayPopover::buildHotkeys(QVBoxLayout* page)
+{
+    if (serverOnlyNotice(page)) {
+        return;
+    }
+    const auto saved = [this]() {
+        m_Main.serverConfig().saveSettings();
+        restartSoon(true);
+        QTimer::singleShot(0, this, [this]() { showTop(); });
+    };
+    // keys first, then what they do: the same two dialogs the old layout window used
+    const auto edit = [this, saved](int index) {
+        runOutside([this, saved, index]() {
+            auto& hotkeys = m_Main.serverConfig().hotkeys();
+            Hotkey hotkey = index >= 0 ? hotkeys[index] : Hotkey();
+            HotkeyDialog keys(&m_Main, hotkey);
+            if (keys.exec() != QDialog::Accepted) {
+                return;
+            }
+            Action action = hotkey.actions().empty() ? Action() : hotkey.actions().front();
+            ActionDialog what(&m_Main, m_Main.serverConfig(), hotkey, action);
+            if (what.exec() != QDialog::Accepted) {
+                return;
+            }
+            if (hotkey.actions().empty()) {
+                hotkey.appendAction(action);
+            } else {
+                hotkey.setAction(0, action);
+            }
+            if (index >= 0) {
+                hotkeys[index] = hotkey;
+            } else {
+                hotkeys.push_back(hotkey);
+            }
+            saved();
+        });
+    };
+
+    const auto& hotkeys = m_Main.serverConfig().hotkeys();
+    QFrame* card = addCard(page);
+    if (hotkeys.empty()) {
+        addToCard(card, makeRow(tr("아직 없습니다"), tr("예: Ctrl+Alt+→ 로 오른쪽 화면으로 가기"), nullptr));
+    }
+    for (int i = 0; i < static_cast<int>(hotkeys.size()); ++i) {
+        QStringList actions;
+        for (const Action& action : hotkeys[i].actions()) {
+            actions << action.text();
+        }
+        auto* buttons = new QWidget;
+        auto* h = new QHBoxLayout(buttons);
+        h->setContentsMargins(0, 0, 0, 0);
+        auto* change = new QPushButton(tr("바꾸기"));
+        auto* remove = new QPushButton(tr("지우기"));
+        h->addWidget(change);
+        h->addWidget(remove);
+        connect(change, &QPushButton::clicked, this, [edit, i]() { edit(i); });
+        connect(remove, &QPushButton::clicked, this, [this, saved, i]() {
+            auto& list = m_Main.serverConfig().hotkeys();
+            if (i < static_cast<int>(list.size())) {
+                list.erase(list.begin() + i);
+                saved();
+            }
+        });
+        addToCard(card, makeRow(hotkeys[i].text(), actions.join(QStringLiteral(" · ")), buttons));
+    }
+    auto* add = new QPushButton(tr("＋ 단축키 추가"));
+    add->setDefault(true);
+    connect(add, &QPushButton::clicked, this, [edit]() { edit(-1); });
+    auto* addRow = new QHBoxLayout;
+    addRow->addWidget(add);
+    addRow->addStretch();
+    page->addLayout(addRow);
+    page->addWidget(secondary(tr("누를 키를 고른 다음, 그 키가 할 일을 고릅니다.")));
 }
 
 void TrayPopover::buildGame(QVBoxLayout* page)
@@ -1796,6 +2037,40 @@ void TrayPopover::buildPairing(QVBoxLayout* page)
 void TrayPopover::buildLog(QVBoxLayout* page)
 {
     AppConfig& config = m_Main.appConfig();
+    // shares the log window's document, so it fills live without a second copy
+    auto* view = new QPlainTextEdit;
+    view->setDocument(m_Main.m_pLogWindow->document());
+    view->setReadOnly(true);
+    view->setLineWrapMode(QPlainTextEdit::NoWrap);
+    view->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+    view->setMinimumHeight(240);
+    QScrollBar* bar = view->verticalScrollBar();
+    QTimer::singleShot(0, view, [bar]() { bar->setValue(bar->maximum()); });
+    connect(bar, &QScrollBar::rangeChanged, view, [bar](int, int max) {
+        if (bar->value() >= bar->maximum() - bar->pageStep()) {   // only while reading the end
+            bar->setValue(max);
+        }
+    });
+    page->addWidget(view);
+    auto* tools = new QHBoxLayout;
+    auto* copy = new QPushButton(tr("복사"));
+    connect(copy, &QPushButton::clicked, view, [view, copy]() {
+        QGuiApplication::clipboard()->setText(view->toPlainText());
+        copy->setText(QObject::tr("복사됨"));
+    });
+    auto* folder = new QPushButton(tr("기록 폴더 열기"));
+    connect(folder, &QPushButton::clicked, this, [this]() {
+        QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(m_Main.appConfig().logFilename()).absolutePath()));
+    });
+    auto* clear = new QPushButton(tr("지우기"));
+    connect(clear, &QPushButton::clicked, view, [view]() { view->document()->clear(); });
+    tools->addWidget(copy);
+    tools->addWidget(folder);
+    tools->addStretch();
+    tools->addWidget(clear);
+    page->addLayout(tools);
+
+    addSection(page, tr("자세히 남길 항목"));
     page->addWidget(secondary(tr("문제가 생긴 항목만 켜세요. 평소에는 모두 끄기.")));
     QFrame* card = addCard(page);
     const QList<std::pair<QString, QString>> categories = {
@@ -1825,16 +2100,6 @@ void TrayPopover::buildLog(QVBoxLayout* page)
             restartSoon(false);
         });
     }
-
-    QFrame* view = addCard(page);
-    auto* show = new RowButton(Ic::Doc, QColor(), false, tr("기록 보기"), QString(), view);
-    connect(show, &QAbstractButton::clicked, this, [this]() { runOutside([this]() { m_Main.showLogWindow(); }); });
-    addToCard(view, show);
-    auto* folder = new RowButton(Ic::Doc, QColor(), false, tr("기록 폴더 열기"), QString(), view);
-    connect(folder, &QAbstractButton::clicked, this, [this]() {
-        QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(m_Main.appConfig().logFilename()).absolutePath()));
-    });
-    addToCard(view, folder);
 
     addSection(page, tr("기록 방식"));
     QFrame* how = addCard(page);
@@ -1874,6 +2139,33 @@ void TrayPopover::buildLog(QVBoxLayout* page)
 void TrayPopover::buildGeneral(QVBoxLayout* page)
 {
     AppConfig& config = m_Main.appConfig();
+    addSection(page, titleOf(QStringLiteral("this")));
+    QFrame* nameCard = addCard(page);
+    addToCard(nameCard, makeRow(tr("이 기기 이름"), tr("다른 PC의 화면 배치에 이 이름으로 나옵니다"),
+        makeField(config.screenName(), 180, [this](const QString& name) {
+            if (name.isEmpty()) {
+                return false;
+            }
+            m_Main.appConfig().setScreenName(name);
+            m_Main.appConfig().saveSettings();
+            restartSoon(false);
+            return true;
+        })));
+#if defined(Q_OS_MAC)
+    addToCard(nameCard, makeRow(tr("상단 키를 F1~F12로"), tr("이 맥이 키보드 쓰는 쪽일 때"),
+        makeSwitch(config.getMacMapFunctionKeys(), [this](bool on, ToggleSwitch*) {
+            m_Main.appConfig().setMacMapFunctionKeys(on);
+            m_Main.appConfig().saveSettings();
+            restartSoon(true);
+        })));
+    const int usbCount = config.macLocalInputDevice().split(QLatin1Char(','), Qt::SkipEmptyParts).size();
+    auto* usb = new RowButton(Ic::Mouse, QColor(0x30, 0xb0, 0xc7), true, tr("맥에서만 쓸 USB 장치"),
+                              tr("%1개").arg(usbCount), nameCard);
+    connect(usb, &QAbstractButton::clicked, this, [this]() { push(QStringLiteral("usb")); });
+    addToCard(nameCard, usb);
+#endif
+
+    addSection(page, tr("앱"));
     QFrame* card = addCard(page);
     addToCard(card, makeRow(tr("앱을 켜면 바로 연결 시작"), QString(), makeSwitch(config.getAutoStart(), [this](bool on, ToggleSwitch*) {
         m_Main.appConfig().setAutoStart(on);
@@ -1896,6 +2188,20 @@ void TrayPopover::buildGeneral(QVBoxLayout* page)
     });
     addToCard(card, makeRow(tr("관리자 권한으로 실행"), QString(), elevate));
 #endif
+
+    QFrame* more = addCard(page);
+    const auto plain = [this, more](const QString& text, const std::function<void()>& action) {
+        auto* row = new RowButton(Ic::More, QColor(), false, text, QString(), more);
+        row->chevron = false;
+        connect(row, &QAbstractButton::clicked, this, action);
+        addToCard(more, row);
+    };
+    plain(tr("다시 시작"), [this]() {
+        m_Main.refreshNetwork();
+        m_Main.restart_cmd_app();
+    });
+    plain(tr("처음 설정 안내 다시 보기"), [this]() { showWizard(); });
+    plain(tr("정보"), [this]() { runOutside([this]() { m_Main.on_m_pActionAbout_triggered(); }); });
 }
 
 void TrayPopover::buildAdvanced(QVBoxLayout* page)
@@ -2000,8 +2306,248 @@ bool TrayPopover::event(QEvent* event)
 void TrayPopover::keyPressEvent(QKeyEvent* event)
 {
     if (event->key() == Qt::Key_Escape) {
-        pop();
+        if (m_Sheet) {
+            showSheet(nullptr);
+        } else {
+            pop();
+        }
         return;
     }
     QWidget::keyPressEvent(event);
+}
+
+void TrayPopover::resizeEvent(QResizeEvent* event)
+{
+    QWidget::resizeEvent(event);
+    if (m_Sheet) {
+        m_Sheet->setGeometry(rect());
+    }
+}
+
+void TrayPopover::showSheet(QWidget* card)
+{
+    delete m_Sheet;
+    if (card == nullptr) {
+        return;
+    }
+    auto* dim = new QWidget(this);
+    dim->setObjectName(QStringLiteral("dim"));
+    dim->setAttribute(Qt::WA_StyledBackground);
+    dim->setGeometry(rect());
+    auto* center = new QGridLayout(dim);
+    center->addWidget(card, 0, 0, Qt::AlignCenter);
+    m_Sheet = dim;
+    dim->show();
+    dim->raise();
+    fadeIn(dim, 180);
+}
+
+void TrayPopover::askPlacement(const QString& screenName)
+{
+    showWindow();
+    auto* card = new QFrame;
+    card->setObjectName(QStringLiteral("sheet"));
+    card->setFixedWidth(420);
+    auto* v = new QVBoxLayout(card);
+    v->setContentsMargins(22, 20, 22, 18);
+    v->setSpacing(8);
+    auto* title = new QLabel(tr("새 PC가 연결됐습니다"));
+    QFont f = title->font();
+    f.setBold(true);
+    f.setPointSizeF(f.pointSizeF() * 1.2);
+    title->setFont(f);
+    v->addWidget(title);
+    v->addWidget(secondary(tr("'%1' — 책상에서 %2의 어느 쪽에 있나요? 고르는 즉시 적용됩니다.")
+                               .arg(screenName, titleOf(QStringLiteral("this")))));
+
+    // neighbourDirs order in ServerConfig: right, left, up, down
+    auto* grid = new QGridLayout;
+    grid->setSpacing(6);
+    const int current = m_Main.serverConfig().sideOfServer(screenName);
+    const QStringList labels = {tr("오른쪽 →"), tr("← 왼쪽"), tr("↑ 위"), tr("↓ 아래")};
+    const QList<QPoint> cells = {{2, 1}, {0, 1}, {1, 0}, {1, 2}};
+    auto* group = new QButtonGroup(card);
+    for (int dir = 0; dir < 4; ++dir) {
+        auto* b = new QPushButton(labels[dir]);
+        b->setCheckable(true);
+        b->setChecked(dir == current);
+        b->setMinimumSize(86, 40);
+        group->addButton(b);
+        grid->addWidget(b, cells[dir].y(), cells[dir].x());
+        connect(b, &QPushButton::clicked, this, [this, screenName, dir]() {
+            if (m_Main.serverConfig().moveNextToServer(screenName, dir)) {
+                restartSoon(true);
+            }
+        });
+    }
+    auto* me = new QLabel(titleOf(QStringLiteral("this")));
+    me->setAlignment(Qt::AlignCenter);
+    me->setMinimumSize(86, 40);
+    me->setStyleSheet(QStringLiteral("border: 2px solid palette(highlight); border-radius: 6px; font-weight: 600;"));
+    grid->addWidget(me, 1, 1);
+    auto* gridBox = new QHBoxLayout;
+    gridBox->addStretch();
+    gridBox->addLayout(grid);
+    gridBox->addStretch();
+    v->addSpacing(6);
+    v->addLayout(gridBox);
+    v->addSpacing(6);
+
+    if (Screen* s = findScreen(screenName)) {
+        using Mode = KeyboardSettingsDialog::Mode;
+        const Mode mode = KeyboardSettingsDialog::modeOf(s->modifiers());
+        v->addWidget(makeRow(tr("키 맞추기"), tr("이 키보드의 Command·Ctrl을 저쪽에서 어떤 키로 쓸지"),
+            makeSegmented({tr("키 위치대로"), tr("키 이름대로")}, mode == Mode::ByName ? 1 : 0,
+                          [this, screenName](int index) {
+                if (Screen* target = findScreen(screenName)) {
+                    target->modifiers() = KeyboardSettingsDialog::preset(index == 0 ? Mode::ByPosition : Mode::ByName);
+                    m_Main.serverConfig().saveSettings();
+                    restartSoon(true);
+                }
+            })));
+    }
+
+    auto* buttons = new QHBoxLayout;
+    buttons->addWidget(secondary(tr("나중에 화면 배치에서 끌어서 바꿀 수도 있습니다.")), 1);
+    auto* done = new QPushButton(tr("완료"));
+    done->setDefault(true);
+    connect(done, &QPushButton::clicked, this, [this]() {
+        showSheet(nullptr);
+        rebuildNav();
+        showTop();
+    });
+    buttons->addWidget(done);
+    v->addSpacing(6);
+    v->addLayout(buttons);
+    showSheet(card);
+}
+
+void TrayPopover::showWizard()
+{
+    auto* card = new QFrame;
+    card->setObjectName(QStringLiteral("sheet"));
+    card->setFixedWidth(480);
+    auto* v = new QVBoxLayout(card);
+    v->setContentsMargins(26, 24, 26, 20);
+    v->setSpacing(10);
+    const auto heading = [v](const QString& text, const QString& sub) {
+        auto* title = new QLabel(text);
+        QFont f = title->font();
+        f.setBold(true);
+        f.setPointSizeF(f.pointSizeF() * 1.35);
+        title->setFont(f);
+        title->setWordWrap(true);
+        v->addWidget(title);
+        v->addWidget(secondary(sub));
+    };
+    const auto finish = [this]() {
+        m_Main.appConfig().setSetupDone(true);
+        m_Main.saveSettings();
+        m_Main.appConfig().saveSettings();
+        showSheet(nullptr);
+        m_Main.refreshNetwork();
+        m_Main.start_cmd_app();
+        m_Stack = {QStringLiteral("home")};
+        rebuildNav();
+        showTop();
+    };
+    const auto big = [](const QString& text) {
+        auto* b = new QPushButton(text);
+        b->setProperty("big", true);
+        b->setMinimumHeight(64);
+        b->setCursor(Qt::PointingHandCursor);
+        return b;
+    };
+
+#if defined(Q_OS_MAC)
+    heading(tr("이 맥에서 키보드를 쓰나요?"), tr("나중에 언제든 연결 화면에서 바꿀 수 있습니다."));
+#else
+    heading(tr("이 PC에서 키보드를 쓰나요?"), tr("나중에 언제든 연결 화면에서 바꿀 수 있습니다."));
+#endif
+    auto* yes = big(tr("네, 이 키보드를 같이 씁니다\n다른 PC를 이 키보드·마우스로 조작"));
+    auto* no = big(tr("아니요, 받기만 합니다\n다른 PC의 키보드·마우스로 이 PC를 조작"));
+    v->addWidget(yes);
+    v->addWidget(no);
+    auto* skip = new QPushButton(tr("건너뛰기"));
+    skip->setFlat(true);
+    connect(skip, &QPushButton::clicked, this, [this]() {
+        m_Main.appConfig().setSetupDone(true);
+        m_Main.appConfig().saveSettings();
+        showSheet(nullptr);
+    });
+    auto* skipRow = new QHBoxLayout;
+    skipRow->addStretch();
+    skipRow->addWidget(skip);
+    v->addLayout(skipRow);
+
+    connect(yes, &QPushButton::clicked, this, [this, finish, heading, v, yes, no, skip]() {
+        m_Main.setServerMode(true);
+        yes->hide();
+        no->hide();
+        skip->hide();
+        QLayoutItem* first;
+        while ((first = v->takeAt(0)) != nullptr) {
+            if (first->widget()) first->widget()->deleteLater();
+            delete first;
+        }
+        heading(tr("준비됐습니다"), tr("다른 PC에서 InputLeafPlus를 켜고 '받기만 합니다'를 고르세요. "
+                                       "같은 네트워크면 저절로 찾고, 못 찾으면 이 주소를 넣으면 됩니다."));
+        const QString address = firstAddress(m_Main.getIPAddresses());
+        auto* ip = new QPushButton(address);
+        ip->setFlat(true);
+        QFont f = ip->font();
+        f.setPointSizeF(f.pointSizeF() * 1.6);
+        f.setBold(true);
+        ip->setFont(f);
+        ip->setToolTip(tr("눌러서 복사"));
+        connect(ip, &QPushButton::clicked, ip, [ip, address]() {
+            QGuiApplication::clipboard()->setText(address);
+            ip->setText(QObject::tr("복사됨"));
+        });
+        v->addWidget(ip, 0, Qt::AlignCenter);
+        auto* go = new QPushButton(tr("켜고 시작"));
+        go->setDefault(true);
+        connect(go, &QPushButton::clicked, this, finish);
+        v->addWidget(go, 0, Qt::AlignRight);
+    });
+    connect(no, &QPushButton::clicked, this, [this, finish, heading, v, yes, no, skip]() {
+        m_Main.setServerMode(false);
+        yes->hide();
+        no->hide();
+        skip->hide();
+        QLayoutItem* first;
+        while ((first = v->takeAt(0)) != nullptr) {
+            if (first->widget()) first->widget()->deleteLater();
+            delete first;
+        }
+        heading(tr("키보드 쓰는 PC에 연결"), tr("키보드 쓰는 PC에서 먼저 InputLeafPlus를 켜 두세요. "
+                                              "같은 네트워크면 자동으로 찾습니다."));
+        auto* autoFind = new QPushButton(tr("자동으로 찾아 연결"));
+        autoFind->setDefault(true);
+        connect(autoFind, &QPushButton::clicked, this, [this, finish]() {
+            m_Main.ui_->m_pCheckBoxAutoConfig->setChecked(true);   // may refuse without Bonjour
+            if (m_Main.ui_->m_pCheckBoxAutoConfig->isChecked()) {
+                finish();
+            }
+        });
+        v->addWidget(autoFind);
+        auto* row = new QHBoxLayout;
+        auto* host = new QLineEdit;
+        host->setPlaceholderText(tr("또는 주소 입력 (키보드 쓰는 PC 화면에 보임)"));
+        auto* connectTo = new QPushButton(tr("이 주소로 연결"));
+        connect(connectTo, &QPushButton::clicked, this, [this, finish, host]() {
+            if (host->text().trimmed().isEmpty()) {
+                host->setFocus();
+                return;
+            }
+            m_Main.ui_->m_pCheckBoxAutoConfig->setChecked(false);
+            m_Main.ui_->m_pLineEditHostname->setText(host->text().trimmed());
+            finish();
+        });
+        connect(host, &QLineEdit::returnPressed, connectTo, &QPushButton::click);
+        row->addWidget(host, 1);
+        row->addWidget(connectTo);
+        v->addLayout(row);
+    });
+    showSheet(card);
 }

@@ -149,6 +149,8 @@ void AppConfig::loadSettings()
     m_WizardLastRun = settings().value("wizardLastRun", 0).toInt();
     m_Language = QStringLiteral("ko");
     m_StartedBefore = settings().value("startedBefore", false).toBool();
+    // installs that already picked a role in the old window skip the first-run guide
+    m_SetupDone = settings().value("setupDone", settings().contains("groupServerChecked")).toBool();
     m_AutoConfig = settings().value("autoConfig", true).toBool();
     QVariant elevateMode = settings().value("elevateModeEnum");
     if (!elevateMode.isValid()) {
@@ -186,6 +188,7 @@ void AppConfig::saveSettings()
     settings().setValue("wizardLastRun", kWizardVersion);
     settings().setValue("language", m_Language);
     settings().setValue("startedBefore", m_StartedBefore);
+    settings().setValue("setupDone", m_SetupDone);
     settings().setValue("autoConfig", m_AutoConfig);
     // Refer to enum ElevateMode declaration for insight in to why this
     // flag is mapped this way

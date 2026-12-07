@@ -834,12 +834,8 @@ void MainWindow::checkConnected(const QString& line)
     // refusing it forever (Bonjour's add-client dialog only covers auto-found PCs)
     static const QRegularExpression unknown(QStringLiteral(R"re(unrecognised client name "(.+)")re"));
     const QRegularExpressionMatch unknownMatch = unknown.match(line);
-    if (unknownMatch.hasMatch() && app_role() == AppRole::Server && ui_->m_pRadioInternalConfig->isChecked() &&
-        !m_SwapInProgress && !serverConfig().ignoreAutoConfigClient() &&
-        serverConfig().ensureScreen(unknownMatch.captured(1))) {
-        appendLogInfo(tr("'%1' PC를 화면 배치에 추가했습니다. 위치는 설정 › 화면 배치에서 바꿀 수 있습니다.")
-                          .arg(unknownMatch.captured(1)));
-        QTimer::singleShot(0, this, [this]() { restart_cmd_app(); });
+    if (unknownMatch.hasMatch()) {
+        autoAddScreen(unknownMatch.captured(1));
     }
 
     static const QRegularExpression client(QStringLiteral(R"re(client "(.*)" has (connected|disconnected))re"));
@@ -895,14 +891,6 @@ void MainWindow::checkConnected(const QString& line)
         set_connection_state(AppConnectionState::CONNECTED);
         updateStatusTitle();
 
-        if (!appConfig().startedBefore() && isVisible()) {
-                QMessageBox::information(
-                    this, "InputLeafPlus",
-                    tr("연결되었습니다. 이 창을 닫아도 InputLeafPlus는 백그라운드에서 계속 연결을 유지합니다."));
-
-            appConfig().setStartedBefore(true);
-            appConfig().saveSettings();
-        }
     }
 }
 
@@ -1363,6 +1351,10 @@ int MainWindow::statusLevel() const
 void MainWindow::updateStatusTitle()
 {
     const bool connected = statusLevel() == 2;
+    if (connected && !appConfig().startedBefore()) {   // "start when the app opens" waits for this
+        appConfig().setStartedBefore(true);
+        appConfig().saveSettings();
+    }
     QString title = tr("꺼짐");
     if (connected) {
         title = tr("연결됨");
@@ -1909,34 +1901,21 @@ void MainWindow::applyRole(AppRole newRole, const QString& peerHost, int peerPor
     m_SwapInProgress = false;
 }
 
+// A PC set to "receiving" that the layout doesn't know (found by Bonjour, or refused by the server):
+// put it next to this one so it connects right away, then ask where it really sits.
 void MainWindow::autoAddScreen(const QString name)
 {
-    if (m_SwapInProgress) {
+    if (m_SwapInProgress || app_role() != AppRole::Server || !ui_->m_pRadioInternalConfig->isChecked() ||
+        m_ServerConfig.ignoreAutoConfigClient() || !m_ServerConfig.ensureScreen(name)) {
         return;
     }
-    if (!m_ServerConfig.ignoreAutoConfigClient()) {
-        int r = m_ServerConfig.autoAddScreen(name);
-        if (r != kAutoAddScreenOk) {
-            switch (r) {
-            case kAutoAddScreenManualServer:
-                showConfigureServer(
-                    tr("서버(%1)를 화면 배치에 추가하세요.")
-                        .arg(appConfig().screenName()));
-                break;
-
-            case kAutoAddScreenManualClient:
-                showConfigureServer(
-                    tr("새 클라이언트 화면(%1)을 원하는 위치로 끌어다 놓으세요.")
-                        .arg(name));
-                break;
-            default:
-                break;
-            }
+    appendLogInfo(tr("'%1' PC를 화면 배치에 추가했습니다.").arg(name));
+    QTimer::singleShot(0, this, [this, name]() {
+        restart_cmd_app();
+        if (m_pPopover != nullptr) {
+            m_pPopover->askPlacement(name);
         }
-        else {
-            restart_cmd_app();
-        }
-    }
+    });
 }
 
 void MainWindow::showConfigureServer(const QString& message)

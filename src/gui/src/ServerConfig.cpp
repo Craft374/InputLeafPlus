@@ -19,7 +19,6 @@
 #include "ServerConfig.h"
 #include "Hotkey.h"
 #include "MainWindow.h"
-#include "AddClientDialog.h"
 
 #include <QtCore>
 #include <cmath>
@@ -318,73 +317,6 @@ int ServerConfig::numScreens() const
     return rval;
 }
 
-int ServerConfig::autoAddScreen(const QString name)
-{
-    int serverIndex = -1;
-    int targetIndex = -1;
-    if (!findScreenName(m_ServerName, serverIndex)) {
-        if (!fixNoServer(m_ServerName, serverIndex)) {
-            return kAutoAddScreenManualServer;
-        }
-    }
-    if (findScreenName(name, targetIndex)) {
-        // already exists.
-        return kAutoAddScreenIgnore;
-    }
-
-    int result = showAddClientDialog(name);
-
-    if (result == kAddClientIgnore) {
-        return kAutoAddScreenIgnore;
-    }
-
-    if (result == kAddClientOther) {
-        addToFirstEmptyGrid(name);
-        return kAutoAddScreenManualClient;
-    }
-
-    bool success = false;
-    int startIndex = serverIndex;
-    int offset = 1;
-    int dirIndex = 0;
-
-    if (result == kAddClientLeft) {
-        offset = -1;
-        dirIndex = 1;
-    }
-    else if (result == kAddClientUp) {
-        offset = -5;
-        dirIndex = 2;
-    }
-    else if (result == kAddClientDown) {
-        offset = 5;
-        dirIndex = 3;
-    }
-
-
-    int idx = adjacentScreenIndex(startIndex, neighbourDirs[dirIndex].x,
-                    neighbourDirs[dirIndex].y);
-    while (idx != -1) {
-        if (screens()[idx].isNull()) {
-            m_Screens[idx].setName(name);
-            success = true;
-            break;
-        }
-
-        startIndex += offset;
-        idx = adjacentScreenIndex(startIndex, neighbourDirs[dirIndex].x,
-                    neighbourDirs[dirIndex].y);
-    }
-
-    if (!success) {
-        addToFirstEmptyGrid(name);
-        return kAutoAddScreenManualClient;
-    }
-
-    saveSettings();
-    return kAutoAddScreenOk;
-}
-
 bool ServerConfig::ensureScreen(const QString& name)
 {
     int serverIndex = -1;
@@ -393,7 +325,7 @@ bool ServerConfig::ensureScreen(const QString& name)
         return false;
     }
     int target = -1;
-    for (int dir : {1, 3, 2, 0}) {   // neighbourDirs: left, down, up, right
+    for (int dir : {0, 1, 3, 2}) {   // neighbourDirs: right, left, down, up
         const int idx = adjacentScreenIndex(serverIndex, neighbourDirs[dir].x, neighbourDirs[dir].y);
         if (idx != -1 && screens()[idx].isNull()) {
             target = idx;
@@ -448,21 +380,35 @@ bool ServerConfig::fixNoServer(const QString& name, int& index)
     return fixed;
 }
 
-int ServerConfig::showAddClientDialog(const QString& clientName)
+bool ServerConfig::moveNextToServer(const QString& name, int dir)
 {
-    int result = kAddClientIgnore;
-
-    if (!m_pMainWindow->isActiveWindow()) {
-        m_pMainWindow->showNormal();
-        m_pMainWindow->activateWindow();
+    int from = -1;
+    int serverIndex = -1;
+    if (dir < 0 || dir > 3 || !findScreenName(name, from) || !findScreenName(m_ServerName, serverIndex)) {
+        return false;
     }
+    const int to = adjacentScreenIndex(serverIndex, neighbourDirs[dir].x, neighbourDirs[dir].y);
+    if (to == -1) {
+        return false;
+    }
+    std::swap(m_Screens[from], m_Screens[to]);
+    saveSettings();
+    return true;
+}
 
-    AddClientDialog addClientDialog(clientName, m_pMainWindow);
-    addClientDialog.exec();
-    result = addClientDialog.addResult();
-    m_IgnoreAutoConfigClient = addClientDialog.ignoreAutoConfigClient();
-
-    return result;
+int ServerConfig::sideOfServer(const QString& name)
+{
+    int index = -1;
+    int serverIndex = -1;
+    if (!findScreenName(name, index) || !findScreenName(m_ServerName, serverIndex)) {
+        return -1;
+    }
+    for (int dir = 0; dir < 4; ++dir) {
+        if (adjacentScreenIndex(serverIndex, neighbourDirs[dir].x, neighbourDirs[dir].y) == index) {
+            return dir;
+        }
+    }
+    return -1;
 }
 
 void::ServerConfig::addToFirstEmptyGrid(const QString &clientName)

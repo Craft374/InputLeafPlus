@@ -72,10 +72,12 @@ class ServerConfig : public BaseConfig
         bool save(const QString& fileName) const;
         void save(QFile& file) const;
         int numScreens() const;
-        int autoAddScreen(const QString name);
-        // Puts `name` next to the server (left, below, above, right: first free cell) when it isn't
+        // Puts `name` next to the server (right, left, below, above: first free cell) when it isn't
         // in the layout yet, taking its modifier keys from another client screen. True if added.
         bool ensureScreen(const QString& name);
+        // dir: 0 right, 1 left, 2 up, 3 down of the server. Whatever sat there takes the old cell.
+        bool moveNextToServer(const QString& name, int dir);
+        int sideOfServer(const QString& name);   // the dir above, -1 when not next to it
 
         // Layout transfer between machines. fromVariantMap() validates everything first and
         // leaves the current config untouched (returns false, Korean message) on bad input.
@@ -118,7 +120,6 @@ class ServerConfig : public BaseConfig
     private:
         bool findScreenName(const QString& name, int& index);
         bool fixNoServer(const QString& name, int& index);
-        int showAddClientDialog(const QString& clientName);
         void addToFirstEmptyGrid(const QString& clientName);
 
     private:
@@ -148,10 +149,3 @@ class ServerConfig : public BaseConfig
 };
 
 QTextStream& operator<<(QTextStream& outStream, const ServerConfig& config);
-
-enum {
-    kAutoAddScreenOk,
-    kAutoAddScreenManualServer,
-    kAutoAddScreenManualClient,
-    kAutoAddScreenIgnore
-};
