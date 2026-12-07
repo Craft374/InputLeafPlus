@@ -79,6 +79,7 @@ private:
     Screen* findScreen(const QString& name);
     bool serverRole() const;
     bool serverOnlyNotice(QVBoxLayout* page);
+    void addRoleCard(QVBoxLayout* page);
 
     MainWindow& m_Main;
     QWidget* m_Bar = nullptr;

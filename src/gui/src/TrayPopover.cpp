@@ -1105,9 +1105,15 @@ void TrayPopover::buildHome(QVBoxLayout* page)
         caption = devices.size() <= 2 ? tr("%1 키보드로 두 기기를 쓰는 중").arg(who)
                                       : tr("%1 키보드로 기기 %2대를 쓰는 중").arg(who).arg(devices.size());
     }
+    if (serverRole() && devices.size() == 1) {
+        caption = tr("다른 PC에서 InputLeafPlus를 켜고 '받는 쪽'으로 두면 %1 옆에 자동으로 추가됩니다")
+                      .arg(titleOf(QStringLiteral("this")));
+    }
     auto* captionLabel = secondary(caption);
     captionLabel->setAlignment(Qt::AlignCenter);
     page->addWidget(captionLabel);
+
+    addRoleCard(page);
 
     auto* quick = new QHBoxLayout;
     quick->setSpacing(10);
@@ -1151,37 +1157,10 @@ void TrayPopover::buildHome(QVBoxLayout* page)
 }
 
 // ---------------------------------------------------------------- this device
-void TrayPopover::buildThisDevice(QVBoxLayout* page)
+// The role and, on a client, which PC to connect to: on the home page and the device page,
+// since nothing works until both PCs have the right one
+void TrayPopover::addRoleCard(QVBoxLayout* page)
 {
-    auto* ip = new QWidget;
-    auto* ipRow = new QHBoxLayout(ip);
-    ipRow->setContentsMargins(2, 0, 2, 0);
-    const QString address = firstAddress(m_Main.getIPAddresses());
-    ipRow->addWidget(secondary(tr("IP %1").arg(address)));
-    auto* copy = new QPushButton(tr("복사"));
-    copy->setFlat(true);
-    copy->setCursor(Qt::PointingHandCursor);
-    connect(copy, &QPushButton::clicked, copy, [copy, address]() {
-        QGuiApplication::clipboard()->setText(address);
-        copy->setText(QObject::tr("복사됨"));
-    });
-    ipRow->addWidget(copy);
-    ipRow->addStretch();
-    page->addWidget(ip);
-
-    QFrame* nameCard = addCard(page);
-    addToCard(nameCard, makeRow(tr("이 기기 이름"), QString(),
-        makeField(m_Main.appConfig().screenName(), 150, [this](const QString& name) {
-            if (name.isEmpty()) {
-                return false;
-            }
-            m_Main.appConfig().setScreenName(name);
-            m_Main.appConfig().saveSettings();
-            restartSoon(false);
-            return true;
-        })));
-
-    addSection(page, tr("역할"));
     QFrame* role = addCard(page);
     auto* roleBox = new QWidget;
     auto* roleLayout = new QVBoxLayout(roleBox);
@@ -1196,7 +1175,18 @@ void TrayPopover::buildThisDevice(QVBoxLayout* page)
         ? tr("이 PC 키보드·마우스를 다른 기기와 함께 씁니다 (서버).")
         : tr("다른 PC의 키보드·마우스로 이 PC를 씁니다 (클라이언트).")));
     addToCard(role, roleBox);
-    if (!serverRole()) {
+    if (serverRole()) {   // what the receiving PC types when it can't find this one by itself
+        const QString address = firstAddress(m_Main.getIPAddresses());
+        auto* copy = new QPushButton(address);
+        copy->setFlat(true);
+        copy->setCursor(Qt::PointingHandCursor);
+        copy->setToolTip(tr("눌러서 복사"));
+        connect(copy, &QPushButton::clicked, copy, [copy, address]() {
+            QGuiApplication::clipboard()->setText(address);
+            copy->setText(QObject::tr("복사됨"));
+        });
+        addToCard(role, makeRow(tr("이 PC의 IP"), QString(), copy));
+    } else {
         const bool autoFind = m_Main.ui_->m_pCheckBoxAutoConfig->isChecked();
         addToCard(role, makeRow(tr("연결할 PC"), QString(),
             makeSegmented({tr("자동 찾기"), tr("IP 입력")}, autoFind ? 0 : 1, [this](int index) {
@@ -1215,6 +1205,23 @@ void TrayPopover::buildThisDevice(QVBoxLayout* page)
                 })));
         }
     }
+}
+
+void TrayPopover::buildThisDevice(QVBoxLayout* page)
+{
+    QFrame* nameCard = addCard(page);
+    addToCard(nameCard, makeRow(tr("이 기기 이름"), QString(),
+        makeField(m_Main.appConfig().screenName(), 150, [this](const QString& name) {
+            if (name.isEmpty()) {
+                return false;
+            }
+            m_Main.appConfig().setScreenName(name);
+            m_Main.appConfig().saveSettings();
+            restartSoon(false);
+            return true;
+        })));
+
+    addRoleCard(page);
 
 #if defined(Q_OS_MAC)
     addSection(page, tr("맥 입력"));

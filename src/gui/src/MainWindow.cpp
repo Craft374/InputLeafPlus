@@ -830,6 +830,18 @@ void MainWindow::checkConnected(const QString& line)
             m_LivePeerAddress = ip;
         }
     }
+    // a PC set to "receiving" that isn't in the layout yet: put it next to this one instead of
+    // refusing it forever (Bonjour's add-client dialog only covers auto-found PCs)
+    static const QRegularExpression unknown(QStringLiteral(R"re(unrecognised client name "(.+)")re"));
+    const QRegularExpressionMatch unknownMatch = unknown.match(line);
+    if (unknownMatch.hasMatch() && app_role() == AppRole::Server && ui_->m_pRadioInternalConfig->isChecked() &&
+        !m_SwapInProgress && !serverConfig().ignoreAutoConfigClient() &&
+        serverConfig().ensureScreen(unknownMatch.captured(1))) {
+        appendLogInfo(tr("'%1' PC를 화면 배치에 추가했습니다. 위치는 설정 › 화면 배치에서 바꿀 수 있습니다.")
+                          .arg(unknownMatch.captured(1)));
+        QTimer::singleShot(0, this, [this]() { restart_cmd_app(); });
+    }
+
     static const QRegularExpression client(QStringLiteral(R"re(client "(.*)" has (connected|disconnected))re"));
     const QRegularExpressionMatch clientMatch = client.match(line);
     if (app_role() == AppRole::Server && clientMatch.hasMatch()) {
