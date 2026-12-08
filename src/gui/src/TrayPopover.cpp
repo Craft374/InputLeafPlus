@@ -26,6 +26,7 @@
 #endif
 
 #include <QAbstractButton>
+#include <QApplication>
 #include <QButtonGroup>
 #include <QCheckBox>
 #include <QClipboard>
@@ -760,17 +761,19 @@ QLineEdit* makeField(const QString& text, int width, const std::function<bool(co
     if (width > 0) {
         field->setFixedWidth(width);
     }
+    // checked on commit, not set on the field: Qt sends no editingFinished for text a validator
+    // rejects, so an out-of-range number would stay on screen without being saved or put back
     if (validator != nullptr) {
         validator->setParent(field);
-        field->setValidator(validator);
     }
     field->setProperty("lastGood", text);
-    QObject::connect(field, &QLineEdit::editingFinished, field, [field, commit]() {
-        const QString value = field->text().trimmed();
+    QObject::connect(field, &QLineEdit::editingFinished, field, [field, commit, validator]() {
+        QString value = field->text().trimmed();
         if (value == field->property("lastGood").toString()) {
             return;
         }
-        if ((field->validator() == nullptr || field->hasAcceptableInput()) && commit(value)) {
+        int pos = 0;
+        if ((validator == nullptr || validator->validate(value, pos) == QValidator::Acceptable) && commit(value)) {
             field->setProperty("lastGood", value);
         } else {
             field->setText(field->property("lastGood").toString());
@@ -817,6 +820,7 @@ QFrame* makeSegmented(const QStringList& labels, int current, const std::functio
     h->setContentsMargins(2, 2, 2, 2);
     h->setSpacing(2);
     auto* group = new QButtonGroup(frame);
+    auto last = std::make_shared<int>(current);   // going back to the first choice must count too
     for (int i = 0; i < labels.size(); ++i) {
         auto* button = new QPushButton(labels[i]);
         button->setCheckable(true);
@@ -824,8 +828,9 @@ QFrame* makeSegmented(const QStringList& labels, int current, const std::functio
         button->setCursor(Qt::PointingHandCursor);
         group->addButton(button);
         h->addWidget(button);
-        QObject::connect(button, &QPushButton::clicked, frame, [chosen, current, i]() {
-            if (i != current) {
+        QObject::connect(button, &QPushButton::clicked, frame, [chosen, last, i]() {
+            if (i != *last) {
+                *last = i;
                 chosen(i);
             }
         });
@@ -990,6 +995,19 @@ void TrayPopover::runOutside(const std::function<void()>& action)
 void TrayPopover::refresh()
 {
     if (!isVisible()) {
+        return;
+    }
+    // rebuilding mid-typing would drop the field (and commit half an IP); retry once it is committed
+    auto* typing = qobject_cast<QLineEdit*>(QApplication::focusWidget());
+    if (typing && isAncestorOf(typing) && typing->property("lastGood").isValid() &&
+        typing->text().trimmed() != typing->property("lastGood").toString()) {
+        if (!m_RefreshPending) {
+            m_RefreshPending = true;
+            QTimer::singleShot(500, this, [this]() {
+                m_RefreshPending = false;
+                refresh();
+            });
+        }
         return;
     }
     rebuildNav();
@@ -1210,6 +1228,14 @@ void TrayPopover::rebuildNav()
     v->addWidget(quit);
 }
 
+QString TrayPopover::peerAddress() const
+{
+    if (!m_Main.m_LivePeerAddress.isEmpty()) {
+        return m_Main.m_LivePeerAddress;
+    }
+    return m_Main.ui_->m_pCheckBoxAutoConfig->isChecked() ? QString() : m_Main.hostname();
+}
+
 QString TrayPopover::titleOf(const QString& page) const
 {
     if (page.startsWith(QLatin1String("dev:"))) {
@@ -1219,7 +1245,7 @@ QString TrayPopover::titleOf(const QString& page) const
         return tr("문제 해결 · 별칭");
     }
     if (page == QLatin1String("peer")) {
-        const QString host = m_Main.m_LivePeerAddress.isEmpty() ? m_Main.hostname() : m_Main.m_LivePeerAddress;
+        const QString host = peerAddress();
         return host.isEmpty() ? tr("키보드 쓰는 PC") : host;
     }
     static const QMap<QString, QString> titles = {
@@ -1307,7 +1333,7 @@ void TrayPopover::buildHome(QVBoxLayout* page)
                               tab ? Ic::Tablet : otherIcon, false, running && active == s.name(), !connected};
         }
     } else {
-        const QString peer = m_Main.m_LivePeerAddress.isEmpty() ? m_Main.hostname() : m_Main.m_LivePeerAddress;
+        const QString peer = peerAddress();
         devices << Device{QStringLiteral("this"), titleOf(QStringLiteral("this")), me, thisIcon, false, false, false};
         devices << Device{QStringLiteral("peer"), tr("키보드 쓰는 PC"),
                           peer.isEmpty() ? tr("자동으로 찾는 중") : peer, otherIcon, true, false, level < 2};
@@ -1374,6 +1400,24 @@ void TrayPopover::buildHome(QVBoxLayout* page)
     auto* captionLabel = secondary(caption);
     captionLabel->setAlignment(Qt::AlignCenter);
     page->addWidget(captionLabel);
+    if (!running) {
+        auto* on = new QPushButton(tr("켜기"));
+        on->setDefault(true);
+        on->setCursor(Qt::PointingHandCursor);
+        connect(on, &QPushButton::clicked, this, [this]() {
+            runOutside([this]() {
+                m_Main.refreshNetwork();
+                m_Main.start_cmd_app();
+            });
+        });
+        page->addWidget(on, 0, Qt::AlignCenter);
+    } else if (level == 1 && !serverRole()) {
+        // the reason it doesn't connect yet (searching, firewall, wrong IP, lost the server)
+        auto* why = secondary(m_Main.ui_->m_pStatusLabel->text());
+        why->setAlignment(Qt::AlignCenter);
+        why->setWordWrap(true);
+        page->addWidget(why);
+    }
 
     addRoleCard(page);
 
@@ -1384,11 +1428,9 @@ void TrayPopover::buildHome(QVBoxLayout* page)
     auto* clip = new QuickButton(Ic::Clip, tr("클립보드"), config.clipboardSharing(), nullptr);
     auto* game = new QuickButton(Ic::Game, tr("게임 모드"), config.gameMode(), nullptr);
     auto* phone = new QuickButton(Ic::Phone, tr("휴대폰"), m_Main.appConfig().phoneEnabled(), nullptr);
-    for (auto* serverOnly : {clip, game}) {
-        serverOnly->setEnabled(serverRole());
-        if (!serverRole()) {
-            serverOnly->setToolTip(tr("키보드를 쓰는 PC(서버)에서 바꿉니다"));
-        }
+    if (!serverRole()) {   // set on the keyboard PC; this PC's own value means nothing here
+        clip->hide();      // only hide(): show() on a widget with no parent yet would flash a window
+        game->hide();
     }
     connect(clip, &QAbstractButton::toggled, this, [this](bool on) {
         m_Main.serverConfig().setClipboardSharing(on);
@@ -1426,7 +1468,10 @@ void TrayPopover::addRoleCard(QVBoxLayout* page)
         m_Main.setServerMode(index == 0);
         m_Main.saveSettings();
         restartSoon(false);
-        QTimer::singleShot(0, this, [this]() { showTop(); });
+        QTimer::singleShot(0, this, [this]() {
+            rebuildNav();
+            showTop();
+        });
     }));
     roleLayout->addWidget(secondary(serverRole()
         ? tr("이 PC 키보드·마우스를 다른 기기와 함께 씁니다 (서버).")
@@ -1441,6 +1486,7 @@ void TrayPopover::addRoleCard(QVBoxLayout* page)
         connect(copy, &QPushButton::clicked, copy, [copy, address]() {
             QGuiApplication::clipboard()->setText(address);
             copy->setText(QObject::tr("복사됨"));
+            QTimer::singleShot(1500, copy, [copy, address]() { copy->setText(address); });
         });
         addToCard(role, makeRow(tr("이 PC의 IP"), QString(), copy));
     } else {
@@ -1449,12 +1495,17 @@ void TrayPopover::addRoleCard(QVBoxLayout* page)
             makeSegmented({tr("자동 찾기"), tr("IP 입력")}, autoFind ? 0 : 1, [this](int index) {
                 m_Main.ui_->m_pCheckBoxAutoConfig->setChecked(index == 0);   // may refuse without Bonjour
                 m_Main.saveSettings();
-                restartSoon(false);
+                if (index == 0 || !m_Main.hostname().isEmpty()) {   // an empty IP waits for the field
+                    restartSoon(false);
+                }
                 QTimer::singleShot(0, this, [this]() { showTop(); });
             })));
         if (!autoFind) {
             addToCard(role, makeRow(tr("키보드 쓰는 PC의 IP"), QString(),
                 makeField(m_Main.hostname(), 140, [this](const QString& host) {
+                    if (host.isEmpty() || host.count(QLatin1Char(':')) == 1) {   // the port is set separately
+                        return false;
+                    }
                     m_Main.ui_->m_pLineEditHostname->setText(host);
                     m_Main.saveSettings();
                     restartSoon(false);
@@ -1474,7 +1525,7 @@ void TrayPopover::buildPeer(QVBoxLayout* page, const QString& screenName)
         page->addWidget(swap);
     };
     if (screenName.isEmpty()) {   // client: the server PC
-        const QString peer = m_Main.m_LivePeerAddress.isEmpty() ? m_Main.hostname() : m_Main.m_LivePeerAddress;
+        const QString peer = peerAddress();
         page->addWidget(secondary(m_Main.statusLevel() == 2 ? tr("%1 · 연결됨").arg(peer) : tr("연결 안 됨")));
         page->addWidget(secondary(tr("키 맞추기, 스크롤, 넘어가지 않는 모서리는 키보드를 쓰는 PC에서 그 PC의 이 화면 카드로 바꿉니다.")));
         swapButton(tr("이 기기 키보드로 바꾸기"));
@@ -1499,6 +1550,7 @@ void TrayPopover::buildPeer(QVBoxLayout* page, const QString& screenName)
                 s->keyMappings() = dialog.keyMappings();
                 saved();
             }
+            showTop();   // also puts the mode buttons back after a cancelled "직접"
         });
     };
     page->addWidget(secondary(m_Main.m_ConnectedScreens.contains(screenName) ? tr("연결됨") : tr("연결 안 됨")));
@@ -1532,7 +1584,7 @@ void TrayPopover::buildPeer(QVBoxLayout* page, const QString& screenName)
     addToCard(keys, modeBox);
     const bool capsHangul = screen()->keyMappings().value(QStringLiteral("CapsLock")) == QLatin1String("F18");
     addToCard(keys, makeRow(tr("Caps Lock으로 맥 한/영 전환"), tr("F18로 보냅니다 (맥에서 F18 = 한/영)"),
-        makeSwitch(capsHangul, [screen, saved](bool on, ToggleSwitch*) {
+        makeSwitch(capsHangul, [this, screen, saved](bool on, ToggleSwitch*) {
             if (Screen* s = screen()) {
                 if (on) {
                     s->keyMappings().insert(QStringLiteral("CapsLock"), QStringLiteral("F18"));
@@ -1541,6 +1593,7 @@ void TrayPopover::buildPeer(QVBoxLayout* page, const QString& screenName)
                 }
                 saved();
             }
+            QTimer::singleShot(0, this, [this]() { showTop(); });
         })));
     auto* keymap = new RowButton(Ic::Kb, QColor(), false, tr("키 직접 바꾸기"),
                                  tr("%1개").arg(screen()->keyMappings().size()), keys);
@@ -1758,6 +1811,8 @@ void TrayPopover::buildLayout(QVBoxLayout* page)
             if (dialog.exec() == QDialog::Accepted) {
                 m_Main.serverConfig().saveSettings();
                 restartSoon(true);
+                rebuildNav();
+                showTop();
             }
         });
     });
@@ -2143,8 +2198,12 @@ void TrayPopover::buildGeneral(QVBoxLayout* page)
     QFrame* nameCard = addCard(page);
     addToCard(nameCard, makeRow(tr("이 기기 이름"), tr("다른 PC의 화면 배치에 이 이름으로 나옵니다"),
         makeField(config.screenName(), 180, [this](const QString& name) {
-            if (name.isEmpty()) {
+            if (name.isEmpty() || findScreen(name) != nullptr) {
                 return false;
+            }
+            if (Screen* own = findScreen(m_Main.appConfig().screenName())) {
+                own->setName(name);
+                m_Main.serverConfig().saveSettings();
             }
             m_Main.appConfig().setScreenName(name);
             m_Main.appConfig().saveSettings();
@@ -2274,6 +2333,7 @@ void TrayPopover::buildAdvanced(QVBoxLayout* page)
                     if (m_Main.on_m_pButtonBrowseConfigFile_clicked()) {
                         m_Main.saveSettings();
                         restartSoon(true);
+                        showTop();
                     }
                 });
             });
@@ -2500,6 +2560,7 @@ void TrayPopover::showWizard()
         connect(ip, &QPushButton::clicked, ip, [ip, address]() {
             QGuiApplication::clipboard()->setText(address);
             ip->setText(QObject::tr("복사됨"));
+            QTimer::singleShot(1500, ip, [ip, address]() { ip->setText(address); });
         });
         v->addWidget(ip, 0, Qt::AlignCenter);
         auto* go = new QPushButton(tr("켜고 시작"));

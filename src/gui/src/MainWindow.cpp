@@ -529,7 +529,13 @@ void MainWindow::open()
 
 void MainWindow::setStatus(const QString &status)
 {
+    if (ui_->m_pStatusLabel->text() == status) {
+        return;   // the client's retry loop repeats the same failure every few seconds
+    }
     ui_->m_pStatusLabel->setText(status);
+    if (m_pPopover) {
+        m_pPopover->refresh();   // the home page shows it while not connected
+    }
 }
 
 void MainWindow::createTrayIcon()
@@ -808,6 +814,11 @@ void MainWindow::updateFromLogLine(const QString &line)
 
 void MainWindow::checkConnected(const QString& line)
 {
+    // the service replays old lines after hello; they must not turn a switched-off app back "on"
+    if (m_ExpectedRunningState != kStarted) {
+        return;
+    }
+
     // The phone page picks gesture keys for the screen under the cursor (Server.cpp logs every
     // switch at INFO; below that level the page falls back to this PC's OS).
     static const QRegularExpression switched(QString::fromLatin1(R"re((?:switch|jump) from ".*" to "(.*)" at -?\d+,-?\d+)re"));
@@ -841,7 +852,8 @@ void MainWindow::checkConnected(const QString& line)
         autoAddScreen(unknownMatch.captured(1));
     }
 
-    static const QRegularExpression client(QStringLiteral(R"re(client "(.*)" has (connected|disconnected))re"));
+    // "is dead" = no heartbeat (sleep, Wi-Fi drop); the core never logs "has disconnected" then
+    static const QRegularExpression client(QStringLiteral(R"re(client "(.*)" (?:has (connected|disconnected)|is (dead)))re"));
     const QRegularExpressionMatch clientMatch = client.match(line);
     if (app_role() == AppRole::Server && clientMatch.hasMatch()) {
         if (clientMatch.captured(2) == QLatin1String("connected")) {
@@ -850,8 +862,10 @@ void MainWindow::checkConnected(const QString& line)
             m_ConnectedScreens.remove(clientMatch.captured(1));
         }
         updateStatusTitle();
-    } else if (app_role() == AppRole::Client && line.contains(QLatin1String("disconnected from server")) &&
-               connection_state() == AppConnectionState::CONNECTED) {
+    } else if (app_role() == AppRole::Client && connection_state() == AppConnectionState::CONNECTED &&
+               !m_ClientLostServer &&
+               (line.contains(QLatin1String("disconnected from server")) ||
+                line.contains(QLatin1String("failed to connect to server")))) {   // the latter after a keep-alive timeout
         // the client keeps retrying; only the headline changes so 중지 keeps working
         m_LivePeerAddress.clear();
         m_ClientLostServer = true;
@@ -936,7 +950,8 @@ void MainWindow::start_cmd_app()
     QString app;
     QStringList args;
 
-    args << "-f" << "--no-tray" << "--debug" << appConfig().logLevelText();
+    // NOTE is the floor: the status comes from NOTE lines ("has connected", "disconnected from server")
+    args << "-f" << "--no-tray" << "--debug" << (appConfig().logLevel() < 2 ? QStringLiteral("NOTE") : appConfig().logLevelText());
     if (!appConfig().logCategories().isEmpty()) {
         args << "--log-categories" << appConfig().logCategories();
     }
@@ -1003,6 +1018,13 @@ void MainWindow::start_cmd_app()
     if ((app_role() == AppRole::Client && !clientArgs(args, app))
         || (app_role() == AppRole::Server && !serverArgs(args, app)))
     {
+        if (app_role() == AppRole::Client && ui_->m_pCheckBoxAutoConfig->isChecked()) {
+            // still searching: stay "connecting"; the first server found starts it
+            if (serviceMode) {
+                stopService();
+            }
+            return;
+        }
         stop_cmd_app();
         return;
     }
@@ -1086,8 +1108,10 @@ bool MainWindow::clientArgs(QStringList& args, QString& app)
             return true;
         }
         // nothing announced yet: the first server found restarts the client (comboServerList_currentIndexChanged)
-        appendLogInfo(tr("서버를 찾는 중입니다. 오래 걸리면 '서버 자동 찾기'를 끄고 서버 IP를 직접 입력하세요."));
-        QTimer::singleShot(0, this, [this]() { setStatus(tr("서버를 찾는 중...")); });
+        appendLogInfo(tr("서버를 찾는 중입니다. 오래 걸리면 'IP 입력'을 골라 서버 IP를 직접 입력하세요."));
+        QTimer::singleShot(0, this, [this]() {
+            setStatus(tr("키보드 쓰는 PC를 찾는 중입니다. 오래 걸리면 'IP 입력'을 골라 IP를 직접 넣으세요."));
+        });
         return false;
     } else if (ui_->m_pLineEditHostname->text().isEmpty()) {
         show();
@@ -1229,6 +1253,8 @@ void MainWindow::stop_cmd_app()
         stopDesktop();
     }
 
+    m_ConnectedScreens.clear();
+    m_ClientLostServer = false;
     set_connection_state(AppConnectionState::DISCONNECTED);
 
     // HACK: deleting the object deletes the physical file, which is
@@ -1283,7 +1309,11 @@ void MainWindow::cmd_app_finished(int exitCode, QProcess::ExitStatus)
     }
 
     if (m_ExpectedRunningState == kStarted) {
-        QTimer::singleShot(1000, this, &MainWindow::start_cmd_app);
+        QTimer::singleShot(1000, this, [this]() {
+            if (m_ExpectedRunningState == kStarted) {   // not switched off meanwhile
+                start_cmd_app();
+            }
+        });
         appendLogInfo(QString("detected process not running, auto restarting"));
     }
     else {
@@ -1317,8 +1347,8 @@ void MainWindow::set_connection_state(AppConnectionState state)
         connected = true;
     }
 
-    ui_->m_pActionStartCmdApp->setEnabled(!connected);
-    ui_->m_pActionStopCmdApp->setEnabled(connected);
+    ui_->m_pActionStartCmdApp->setEnabled(state == AppConnectionState::DISCONNECTED);
+    ui_->m_pActionStopCmdApp->setEnabled(state != AppConnectionState::DISCONNECTED);
 
     switch (state)
     {
@@ -1337,8 +1367,6 @@ void MainWindow::set_connection_state(AppConnectionState state)
     default:
         break;
     }
-
-    set_icon(state);
 
     connection_state_ = state;
     updateStatusTitle();
@@ -1366,6 +1394,7 @@ void MainWindow::updateStatusTitle()
     ui_->pageTitle->setText(title);
     // the colored icons: the macOS menu bar masks are black and vanish in dark mode
     const auto shown = connected ? AppConnectionState::CONNECTED : AppConnectionState::DISCONNECTED;
+    set_icon(shown);
     ui_->m_pStatusIcon->setPixmap(QIcon(QString::fromLatin1(icon_file_for_connection_state(shown)).remove(QStringLiteral("-mask")))
                                       .pixmap(40, 40));
     if (m_pPopover) {
@@ -1744,9 +1773,9 @@ void MainWindow::beginSwap()
         }
     }
     if (why.isEmpty() && !appConfig().peerLinkEnabled()) {
-        why = tr("설정 창에서 'PC 간 역할 교환'을 먼저 켜 주세요.");
+        why = tr("왼쪽 메뉴 '키보드 PC 바꾸기'에서 '사용'을 먼저 켜 주세요. 두 PC 모두 켜야 합니다.");
     } else if (why.isEmpty() && !peerlink::isValidPairingCode(appConfig().peerPairingCode())) {
-        why = tr("설정 창에서 페어링 코드(8자 이상)를 먼저 입력해 주세요.");
+        why = tr("왼쪽 메뉴 '키보드 PC 바꾸기'에서 두 PC에 같은 페어링 코드(8자 이상)를 넣어 주세요.");
     } else if (why.isEmpty() && hosts.isEmpty()) {
         why = tr("상대 PC를 아직 찾지 못했습니다. 두 PC를 먼저 서버/클라이언트로 연결하면 상대 주소가 자동으로 잡힙니다.");
     }
@@ -2011,7 +2040,9 @@ void MainWindow::promptAutoConfig()
 
 void MainWindow::comboServerList_currentIndexChanged(QString )
 {
-    if (ui_->m_pComboServerList->count() != 0) {
+    // only when switched on: a server announcing itself must not start a switched-off app
+    if (ui_->m_pComboServerList->count() != 0 && m_ExpectedRunningState == kStarted &&
+        app_role() == AppRole::Client && ui_->m_pCheckBoxAutoConfig->isChecked()) {
         restart_cmd_app();
     }
 }

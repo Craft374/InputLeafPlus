@@ -246,9 +246,8 @@ void MSWindowsWatchdog::main_loop()
 bool
 MSWindowsWatchdog::isProcessActive()
 {
-    DWORD exitCode;
-    GetExitCodeProcess(m_processInfo.hProcess, &exitCode);
-    return exitCode == STILL_ACTIVE;
+    DWORD exitCode = 0;   // stays 0 when no process was ever started (null handle)
+    return GetExitCodeProcess(m_processInfo.hProcess, &exitCode) && exitCode == STILL_ACTIVE;
 }
 
 void

@@ -58,6 +58,7 @@ private:
     void slide(const QPixmap& from, const QPixmap& to, int direction);
     static void fadeIn(QWidget* widget, int ms);
     void rebuildNav();
+    QString peerAddress() const;   // the keyboard PC a client uses; empty while auto-find is still looking
     void showSheet(QWidget* card);   // a card over a dimmed window; nullptr closes it
     void showWizard();
     // after the click handler returns: dialogs opened from it may rebuild the page that holds it
@@ -99,4 +100,5 @@ private:
     QPointer<QWidget> m_Sheet;   // the dimmed overlay holding a sheet or the first-run guide
     QTimer* m_RestartTimer = nullptr;
     bool m_RestartServerOnly = true;
+    bool m_RefreshPending = false;
 };

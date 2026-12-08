@@ -35,7 +35,8 @@ public:
     virtual ~IpcClient();
 
     void sendHello();
-    // remember = false: the service forgets the command, so it doesn't connect at the next boot
+    // remember = false: the service forgets the command, so it doesn't connect at the next boot.
+    // Kept and sent again on every (re)connect, so a command given before the service listens isn't lost.
     void sendCommand(const QString& command, ElevateMode elevate, bool remember = true);
     bool sendShutdown();
     void connectToHost();
@@ -46,6 +47,7 @@ public slots:
 
 private:
     void intToBytes(int value, char* buffer, int size);
+    void writeCommand();
 
 private slots:
     void connected();
@@ -62,4 +64,8 @@ private:
     IpcReader* m_Reader;
     bool m_ReaderStarted;
     bool m_Enabled;
+    bool m_HasCommand = false;
+    QString m_Command;
+    ElevateMode m_Elevate = ElevateAsNeeded;
+    bool m_Remember = true;
 };

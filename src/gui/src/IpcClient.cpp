@@ -48,6 +48,9 @@ IpcClient::~IpcClient()
 void IpcClient::connected()
 {
     sendHello();
+    if (m_HasCommand) {
+        writeCommand();
+    }
     Q_EMIT infoMessage("connection established");
 }
 
@@ -105,6 +108,20 @@ void IpcClient::sendHello()
 
 void IpcClient::sendCommand(const QString& command, ElevateMode const elevate, bool remember)
 {
+    m_HasCommand = true;
+    m_Command = command;
+    m_Elevate = elevate;
+    m_Remember = remember;
+    if (m_Socket->state() == QAbstractSocket::ConnectedState) {
+        writeCommand();
+    }
+}
+
+void IpcClient::writeCommand()
+{
+    const QString& command = m_Command;
+    const ElevateMode elevate = m_Elevate;
+    const bool remember = m_Remember;
     QDataStream stream(m_Socket);
 
     stream.writeRawData(kIpcMsgCommand, 4);
