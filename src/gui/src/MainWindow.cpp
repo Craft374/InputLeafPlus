@@ -456,6 +456,15 @@ MainWindow::MainWindow(QSettings& settings, AppConfig& appConfig) :
     connect(&m_IpcClient, &IpcClient::errorMessage, this, &MainWindow::appendLogError);
     connect(&m_IpcClient, &IpcClient::infoMessage, this, &MainWindow::appendLogInfo);
     m_IpcClient.connectToHost();
+
+    // sign-out / shut down: the service outlives this app (Fast Startup even keeps it through
+    // power-off) and would keep connecting without it
+    connect(qApp, &QGuiApplication::commitDataRequest, this, [this]() {
+        if (appConfig().processMode() == Service) {
+            m_IpcClient.sendCommand(QString(), appConfig().elevateMode());
+            m_IpcClient.flush();
+        }
+    });
 #endif
 
     // change default size based on os

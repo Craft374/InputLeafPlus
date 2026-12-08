@@ -39,6 +39,7 @@ public:
     // Kept and sent again on every (re)connect, so a command given before the service listens isn't lost.
     void sendCommand(const QString& command, ElevateMode elevate, bool remember = true);
     bool sendShutdown();
+    void flush();   // blocks briefly until what was sent left the socket (session ending)
     void connectToHost();
     void disconnectFromHost();
 

@@ -141,6 +141,13 @@ void IpcClient::writeCommand()
     stream.writeRawData(elevateBuf, 1);
 }
 
+void IpcClient::flush()
+{
+    if (m_Socket->state() == QAbstractSocket::ConnectedState) {
+        m_Socket->waitForBytesWritten(1000);
+    }
+}
+
 bool IpcClient::sendShutdown()
 {
     if (m_Socket->state() != QAbstractSocket::ConnectedState) {
