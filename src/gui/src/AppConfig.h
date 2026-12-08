@@ -73,7 +73,6 @@ class AppConfig: public QObject
         ProcessMode processMode() const;
         bool wizardShouldRun() const;
         const QString& language() const;
-        bool startedBefore() const;
         bool setupDone() const { return m_SetupDone; }
         bool autoConfig() const;
         void setAutoConfig(bool autoConfig);
@@ -139,7 +138,6 @@ protected:
         void setLogFilename(const QString& s);
         void setWizardHasRun();
         void setLanguage(const QString language);
-        void setStartedBefore(bool b);
         void setSetupDone(bool b) { m_SetupDone = b; }
         void setElevateMode(ElevateMode em);
         void loadSettings();
@@ -155,7 +153,6 @@ protected:
         int m_WizardLastRun;
         ProcessMode m_ProcessMode;
         QString m_Language;
-        bool m_StartedBefore;
         bool m_SetupDone = false;
         bool m_AutoConfig;
         ElevateMode m_ElevateMode;

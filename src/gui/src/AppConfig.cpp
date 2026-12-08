@@ -59,7 +59,7 @@ AppConfig::AppConfig(QSettings* settings) :
     m_ElevateMode(defaultElevateMode),
     m_AutoConfigPrompted(false),
     m_AutoHide(false),
-    m_AutoStart(false),
+    m_AutoStart(true),
     m_MinimizeToTray(false),
     m_MacMapFunctionKeys(true)
 {
@@ -134,8 +134,6 @@ bool AppConfig::wizardShouldRun() const { return m_WizardLastRun < kWizardVersio
 
 const QString &AppConfig::language() const { return m_Language; }
 
-bool AppConfig::startedBefore() const { return m_StartedBefore; }
-
 bool AppConfig::autoConfig() const { return m_AutoConfig; }
 
 void AppConfig::loadSettings()
@@ -148,7 +146,6 @@ void AppConfig::loadSettings()
     m_LogFilename = settings().value("logFilename", log_dir() + "input-leap.log").toString();
     m_WizardLastRun = settings().value("wizardLastRun", 0).toInt();
     m_Language = QStringLiteral("ko");
-    m_StartedBefore = settings().value("startedBefore", false).toBool();
     // installs that already picked a role in the old window skip the first-run guide
     m_SetupDone = settings().value("setupDone", settings().contains("groupServerChecked")).toBool();
     m_AutoConfig = settings().value("autoConfig", true).toBool();
@@ -160,7 +157,8 @@ void AppConfig::loadSettings()
     m_ElevateMode = static_cast<ElevateMode>(elevateMode.toInt());
     m_AutoConfigPrompted = settings().value("autoConfigPrompted", false).toBool();
     m_AutoHide = settings().value("autoHide", false).toBool();
-    m_AutoStart = settings().value("autoStart", false).toBool();
+    // new key: older builds stored autoStart=false for everyone, and launching should connect
+    m_AutoStart = settings().value("autoStartOnOpen", true).toBool();
     m_MinimizeToTray = settings().value("minimizeToTray", false).toBool();
     m_MacMapFunctionKeys = settings().value("macMapFunctionKeys", true).toBool();
     m_MacLocalInputDevice = settings().value("macLocalInputDevice").toString();
@@ -187,7 +185,7 @@ void AppConfig::saveSettings()
     settings().setValue("logFilename", m_LogFilename);
     settings().setValue("wizardLastRun", kWizardVersion);
     settings().setValue("language", m_Language);
-    settings().setValue("startedBefore", m_StartedBefore);
+    settings().remove("startedBefore");
     settings().setValue("setupDone", m_SetupDone);
     settings().setValue("autoConfig", m_AutoConfig);
     // Refer to enum ElevateMode declaration for insight in to why this
@@ -198,7 +196,8 @@ void AppConfig::saveSettings()
     settings().remove("cryptoEnabled"); // SSL was removed; drop stale keys
     settings().remove("requireClientCertificate");
     settings().setValue("autoHide", m_AutoHide);
-    settings().setValue("autoStart", m_AutoStart);
+    settings().remove("autoStart");
+    settings().setValue("autoStartOnOpen", m_AutoStart);
     settings().setValue("minimizeToTray", m_MinimizeToTray);
     settings().setValue("macMapFunctionKeys", m_MacMapFunctionKeys);
     settings().setValue("macLocalInputDevice", m_MacLocalInputDevice);
@@ -233,8 +232,6 @@ void AppConfig::setLogFilename(const QString &s) { m_LogFilename = s; }
 void AppConfig::setWizardHasRun() { m_WizardLastRun = kWizardVersion; }
 
 void AppConfig::setLanguage(const QString language) { m_Language = language; }
-
-void AppConfig::setStartedBefore(bool b) { m_StartedBefore = b; }
 
 void AppConfig::setElevateMode(ElevateMode em) { m_ElevateMode = em; }
 

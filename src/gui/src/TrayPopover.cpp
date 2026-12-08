@@ -2170,9 +2170,6 @@ void TrayPopover::buildGeneral(QVBoxLayout* page)
     addToCard(card, makeRow(tr("앱을 켜면 바로 연결 시작"), QString(), makeSwitch(config.getAutoStart(), [this](bool on, ToggleSwitch*) {
         m_Main.appConfig().setAutoStart(on);
         m_Main.appConfig().saveSettings();
-#if defined(Q_OS_WIN)
-        restartSoon(false);   // re-sends the command, so the service learns whether to connect at boot
-#endif
     })));
     addToCard(card, makeRow(tr("앱을 켤 때 창 띄우지 않기"), QString(), makeSwitch(config.getAutoHide(), [this](bool on, ToggleSwitch*) {
         m_Main.appConfig().setAutoHide(on);

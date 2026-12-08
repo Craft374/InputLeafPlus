@@ -517,13 +517,13 @@ void MainWindow::open()
     updatePhoneServer();
     updatePeerLink();
 
-    // only start if user has previously started. this stops the gui from
-    // auto hiding before the user has configured InputLeap (which of course
-    // confuses first time users, who think InputLeap has crashed).
-    if (appConfig().startedBefore() && appConfig().getAutoStart()) {
+    // a first run starts from its guide instead
+    if (appConfig().setupDone() && appConfig().getAutoStart()) {
         m_SuppressEmptyServerWarning = true;
         start_cmd_app();
         m_SuppressEmptyServerWarning = false;
+    } else if (appConfig().processMode() == Service) {
+        stopService();   // the service may still run an old command while this window says "off"
     }
 }
 
@@ -1043,8 +1043,8 @@ void MainWindow::start_cmd_app()
     if (serviceMode)
     {
         QString command(app + " " + args.join(" "));
-        // "start when the app opens" off: the Windows service must not connect at boot without the app
-        m_IpcClient.sendCommand(command, appConfig().elevateMode(), appConfig().getAutoStart());
+        // never remembered: the Windows service must not connect at boot without the app
+        m_IpcClient.sendCommand(command, appConfig().elevateMode(), false);
     }
 }
 
@@ -1357,10 +1357,6 @@ int MainWindow::statusLevel() const
 void MainWindow::updateStatusTitle()
 {
     const bool connected = statusLevel() == 2;
-    if (connected && !appConfig().startedBefore()) {   // "start when the app opens" waits for this
-        appConfig().setStartedBefore(true);
-        appConfig().saveSettings();
-    }
     QString title = tr("꺼짐");
     if (connected) {
         title = tr("연결됨");

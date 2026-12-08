@@ -187,7 +187,7 @@
               <item>
                <widget class="QCheckBox" name="m_pCheckBoxAutoStart">
                 <property name="text">
-                 <string>프로그램 시작 시 트레이 아이콘 표시</string>
+                 <string>앱을 켜면 바로 연결 시작</string>
                 </property>
                </widget>
               </item>
