@@ -9,7 +9,9 @@
 
 #pragma once
 
+#include <QMap>
 #include <QPointer>
+#include <QVariant>
 #include <QStringList>
 #include <QWidget>
 
@@ -26,10 +28,10 @@ class QTimer;
 class QVBoxLayout;
 class Screen;
 
-// The app's window, laid out like macOS System Settings: a menu of every section on the left
-// (connection, each connected PC, then the settings), the chosen section on the right. Pages are
-// rebuilt from MainWindow/AppConfig/ServerConfig whenever they are shown, and every control
-// applies its change right away.
+// The app's window, like the old one-window app: the status with start/stop on top, then this PC's
+// role and address (always visible), then tabs for the rest. Pages are rebuilt from
+// MainWindow/AppConfig/ServerConfig whenever they are shown. Settings that need a reconnect are
+// collected in a bar at the bottom and applied (or undone) together.
 class TrayPopover : public QWidget
 {
     Q_OBJECT
@@ -38,35 +40,50 @@ public:
     explicit TrayPopover(MainWindow& mainWindow);
 
     void toggle();       // tray click
-    void showWindow();   // opens on the connection page unless it is already open
-    // connection or mouse position changed: refreshes the menu and the connection page only, so a
-    // field being edited on another page keeps its text
+    void showWindow();   // opens on the first tab unless it is already open
+    // connection or mouse position changed: refreshes the status and connection block only, so a
+    // field being edited in a tab keeps its text
     void refresh();
     // a PC the layout didn't know was just put next to this one: ask where it really sits
     void askPlacement(const QString& screenName);
+    // the core is starting with the settings as they are now: what 되돌리기 goes back to
+    void coreStarted();
 
 protected:
     bool event(QEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
+    void closeEvent(QCloseEvent* event) override;
 
 private:
-    void select(const QString& section);   // a menu item: replaces the page, fades it in
+    void select(const QString& section);   // a tab: replaces the page
     void push(const QString& page);        // a sub page (e.g. fixes), slides in with a back button
     void pop();
     void showTop(int direction = 0);   // 1 = pushed, -1 = popped: slides; 0 = in place
     void slide(const QPixmap& from, const QPixmap& to, int direction);
     static void fadeIn(QWidget* widget, int ms);
-    void rebuildNav();
+    void rebuildTop();   // status, connection block, tabs
+    QStringList sections() const;
     QString peerAddress() const;   // the keyboard PC a client uses; empty while auto-find is still looking
     void showSheet(QWidget* card);   // a card over a dimmed window; nullptr closes it
+    void confirm(const QString& title, const QString& text, const QString& ok, const std::function<void()>& yes);
     void showWizard();
+    void finishGuide();
     // after the click handler returns: dialogs opened from it may rebuild the page that holds it
     void runOutside(const std::function<void()>& action);
-    void restartSoon(bool serverOnly);
+    // a setting that needs a reconnect changed: counted in the bottom bar until 적용
+    void markChanged(bool serverOnly);
+    void applyPending();
+    void undoPending();
+    void updateApplyBar();
+    void setRole(bool server);
+    void connectTo(const QString& host, QLabel* error);
+    QStringList removedScreens() const;
+    void setRemovedScreens(const QStringList& names);
 
     QWidget* buildPage(const QString& page);
-    void buildHome(QVBoxLayout* page);
+    void buildStatus(QHBoxLayout* bar);
+    void buildConnection(QVBoxLayout* box);
     void buildPeer(QVBoxLayout* page, const QString& screenName);
     void buildFixes(QVBoxLayout* page, const QString& screenName);
     void buildTab(QVBoxLayout* page);
@@ -86,19 +103,26 @@ private:
     Screen* findScreen(const QString& name);
     bool serverRole() const;
     bool serverOnlyNotice(QVBoxLayout* page);
-    void addRoleCard(QVBoxLayout* page);
 
     MainWindow& m_Main;
-    QWidget* m_Nav = nullptr;
+    QWidget* m_Status = nullptr;   // rebuilt by rebuildTop()
+    QWidget* m_Connection = nullptr;
+    QWidget* m_Tabs = nullptr;
+    QWidget* m_Header = nullptr;   // back + title, only on a sub page
     QPushButton* m_Back = nullptr;
     QLabel* m_Title = nullptr;
     QScrollArea* m_Scroll = nullptr;
-    QStringList m_Stack;   // [section, sub page...]
+    QWidget* m_ApplyBar = nullptr;
+    QLabel* m_ApplyText = nullptr;
+    QStringList m_Stack;   // [tab, sub page...]
+    QString m_LayoutSelected;   // the PC picked in the layout tab
     bool m_Placed = false;
     bool m_WizardShown = false;
     QPointer<QWidget> m_Slide;   // the cover playing a page slide, if any
     QPointer<QWidget> m_Sheet;   // the dimmed overlay holding a sheet or the first-run guide
-    QTimer* m_RestartTimer = nullptr;
-    bool m_RestartServerOnly = true;
+    QTimer* m_RestartTimer = nullptr;   // the new-PC sheet: moves restart once the clicking stops
+    int m_Pending = 0;
+    bool m_PendingServerOnly = true;
+    QMap<QString, QVariant> m_Applied;   // every setting as the running core got it
     bool m_RefreshPending = false;
 };

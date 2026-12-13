@@ -523,6 +523,13 @@ void MainWindow::open()
         promptAutoConfig();
     }
 
+    // the old setup wizard is gone; a set-up install must not wait for it (auto-find, pairing do)
+    if (appConfig().setupDone() && appConfig().wizardShouldRun()) {
+        appConfig().setWizardHasRun();
+        appConfig().saveSettings();
+        updateZeroconfService();
+    }
+
     updatePhoneServer();
     updatePeerLink();
 
@@ -879,7 +886,7 @@ void MainWindow::checkConnected(const QString& line)
         m_LivePeerAddress.clear();
         m_ClientLostServer = true;
         updateStatusTitle();
-        setStatus(tr("서버와 연결이 끊겼습니다. 다시 연결하는 중입니다..."));
+        setStatus(tr("키보드 쓰는 PC와 연결이 끊겼습니다. 다시 연결하는 중입니다..."));
     }
 
     // TODO: implement ipc connection state messages to replace this hack.
@@ -888,7 +895,7 @@ void MainWindow::checkConnected(const QString& line)
     {
         // otherwise the retry loop looks like an endless "starting"
         const QString reason = line.mid(line.indexOf("failed to connect to server") + 28).trimmed();
-        setStatus(tr("서버에 연결하지 못했습니다 (%1). 서버 PC의 실행 여부, 방화벽, 주소/포트(%2)를 확인하세요. 계속 재시도합니다.")
+        setStatus(tr("키보드 쓰는 PC에 연결하지 못했습니다 (%1). 그 PC에서 앱이 켜져 있는지, 방화벽, IP·포트(%2)를 확인하세요. 계속 다시 시도합니다.")
                       .arg(reason, hostname() + ":" + QString::number(appConfig().port())));
         return;
     }
@@ -911,7 +918,7 @@ void MainWindow::checkConnected(const QString& line)
                                                                          : hostname();
             if (m_ClientLostServer) {   // reconnected: set_connection_state() won't refresh an unchanged state
                 m_ClientLostServer = false;
-                setStatus(tr("서버에 연결되어 있습니다."));
+                setStatus(tr("키보드 쓰는 PC에 연결되어 있습니다."));
             }
         }
         set_connection_state(AppConnectionState::CONNECTED);
@@ -954,6 +961,9 @@ void MainWindow::start_cmd_app()
     m_ActiveScreen.clear();
     m_ClientLostServer = false;
     m_ExpectedRunningState = kStarted;
+    if (m_pPopover) {
+        m_pPopover->coreStarted();   // what its 되돌리기 goes back to
+    }
     set_connection_state(AppConnectionState::CONNECTING);
 
     QString app;
@@ -1119,7 +1129,7 @@ bool MainWindow::clientArgs(QStringList& args, QString& app)
         // nothing announced yet: the first server found restarts the client (comboServerList_currentIndexChanged)
         appendLogInfo(tr("서버를 찾는 중입니다. 오래 걸리면 'IP 입력'을 골라 서버 IP를 직접 입력하세요."));
         QTimer::singleShot(0, this, [this]() {
-            setStatus(tr("키보드 쓰는 PC를 찾는 중입니다. 오래 걸리면 'IP 입력'을 골라 IP를 직접 넣으세요."));
+            setStatus(tr("키보드 쓰는 PC를 찾는 중입니다. 오래 걸리면 'IP 직접 입력'을 눌러 IP를 넣으세요."));
         });
         return false;
     } else if (ui_->m_pLineEditHostname->text().isEmpty()) {
@@ -1362,8 +1372,8 @@ void MainWindow::set_connection_state(AppConnectionState state)
     switch (state)
     {
     case AppConnectionState::CONNECTED:
-        setStatus(app_role() == AppRole::Server ? tr("서버가 켜져 있습니다. 다른 PC에서 이 PC의 IP 주소로 연결하세요.")
-                                                : tr("서버에 연결되어 있습니다."));
+        setStatus(app_role() == AppRole::Server ? tr("켜져 있습니다. 다른 PC에서 이 PC 주소로 연결하세요.")
+                                                : tr("키보드 쓰는 PC에 연결되어 있습니다."));
         break;
     case AppConnectionState::CONNECTING:
         setStatus(tr("시작하는 중입니다..."));
@@ -1559,6 +1569,9 @@ void MainWindow::serverDetected(const QString name)
 
     if (ui_->m_pComboServerList->count() > 1) {
         ui_->m_pComboServerList->show();
+    }
+    if (m_pPopover) {
+        m_pPopover->refresh();   // lists the servers found
     }
 }
 
@@ -1946,7 +1959,9 @@ void MainWindow::applyRole(AppRole newRole, const QString& peerHost, int peerPor
 void MainWindow::autoAddScreen(const QString name)
 {
     if (m_SwapInProgress || app_role() != AppRole::Server || !ui_->m_pRadioInternalConfig->isChecked() ||
-        m_ServerConfig.ignoreAutoConfigClient() || !m_ServerConfig.ensureScreen(name)) {
+        m_ServerConfig.ignoreAutoConfigClient() ||
+        settings().value(QStringLiteral("removedScreens")).toStringList().contains(name) ||   // taken out by hand
+        !m_ServerConfig.ensureScreen(name)) {
         return;
     }
     appendLogInfo(tr("'%1' PC를 화면 배치에 추가했습니다.").arg(name));

@@ -22,7 +22,6 @@
 #include "QInputLeapApplication.h"
 #include "MainWindow.h"
 #include "AppConfig.h"
-#include "SetupWizard.h"
 
 #include <QtCore>
 #include <QtGui>
@@ -177,16 +176,8 @@ int main(int argc, char* argv[])
 	app.switchTranslator(appConfig.language());
 
 	MainWindow mainWindow(settings, appConfig);
-	SetupWizard setupWizard(mainWindow, true);
-
-	if (appConfig.wizardShouldRun())
-	{
-		setupWizard.show();
-	}
-	else
-	{
-		mainWindow.open();
-	}
+	// a first run gets the window's own guide (it asks the role once), not the old wizard
+	mainWindow.open();
     QObject::connect(&mainWindow, &MainWindow::requestLanguageChange, &app, &QInputLeapApplication::switchTranslator);
     QObject::connect(&instanceServer, &QLocalServer::newConnection, &mainWindow, [&] {
         while (QLocalSocket* s = instanceServer.nextPendingConnection()) {
@@ -194,18 +185,12 @@ int main(int argc, char* argv[])
             s->write("1"); // tells the new launch we are alive
             s->disconnectFromServer();
         }
-        QWidget* w = &setupWizard;
-        if (setupWizard.isVisible()) {
-            setupWizard.showNormal();
-            setupWizard.raise();
-            setupWizard.activateWindow();
-        } else {
-            // opens the tray popover; the old form stays hidden and must not take the focus from it
-            mainWindow.showNormal();
-            for (QWidget* top : QApplication::topLevelWidgets()) {
-                if (top->inherits("TrayPopover")) {
-                    w = top;
-                }
+        QWidget* w = &mainWindow;
+        // opens the app window; the old form stays hidden and must not take the focus from it
+        mainWindow.showNormal();
+        for (QWidget* top : QApplication::topLevelWidgets()) {
+            if (top->inherits("TrayPopover")) {
+                w = top;
             }
         }
 #ifdef Q_OS_WIN
