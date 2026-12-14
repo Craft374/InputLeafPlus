@@ -139,9 +139,127 @@ void drawIcon(QPainter& p, Ic ic, const QRectF& r, const QColor& c)
     p.restore();
 }
 
+// PlaceholderText is nearly invisible in macOS dark mode; this is the system "secondary label" look
 QColor secondaryColor(const QPalette& palette)
 {
-    return palette.color(QPalette::PlaceholderText);
+    QColor c = palette.color(QPalette::Active, QPalette::WindowText);
+    c.setAlpha(140);
+    return c;
+}
+
+// on macOS Highlight is the pale text-selection colour, not the system accent
+QColor accentColor(const QPalette& palette)
+{
+#if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
+    return palette.color(QPalette::Active, QPalette::Accent);
+#else
+    return palette.color(QPalette::Active, QPalette::Highlight);
+#endif
+}
+
+bool isDark(const QPalette& palette)
+{
+    return palette.color(QPalette::Window).lightness() < 128;
+}
+
+QString rgba(const QColor& c, int alpha)
+{
+    return QStringLiteral("rgba(%1, %2, %3, %4)").arg(c.red()).arg(c.green()).arg(c.blue()).arg(alpha);
+}
+
+// The whole window's look. Built from the live palette, so it is rebuilt when light/dark changes.
+QString lookSheet(const QPalette& pal)
+{
+    const bool dark = isDark(pal);
+    const QColor accent = accentColor(pal);
+    const QColor text = pal.color(QPalette::Active, QPalette::WindowText);
+    const QString onAccent = accent.lightness() > 170 ? QStringLiteral("#000000") : QStringLiteral("#ffffff");
+    const QString link = (dark ? accent.lighter(140) : accent).name();
+    const QString card = dark ? QStringLiteral("rgba(255, 255, 255, 13)") : QStringLiteral("#ffffff");
+    const QString line = dark ? QStringLiteral("rgba(255, 255, 255, 24)") : QStringLiteral("rgba(0, 0, 0, 24)");
+    const QString control = dark ? QStringLiteral("rgba(255, 255, 255, 22)") : QStringLiteral("#ffffff");
+    const QString controlLine = dark ? QStringLiteral("rgba(255, 255, 255, 28)") : QStringLiteral("rgba(0, 0, 0, 40)");
+    const QString hover = dark ? QStringLiteral("rgba(255, 255, 255, 34)") : QStringLiteral("#f2f2f2");
+    const QString pressed = dark ? QStringLiteral("rgba(255, 255, 255, 14)") : QStringLiteral("#e6e6e6");
+    const QString subtle = dark ? QStringLiteral("rgba(255, 255, 255, 18)") : QStringLiteral("rgba(0, 0, 0, 12)");
+    const QString muted = rgba(text, 140);
+    const QString faint = rgba(text, 80);
+    const int r = kFluent ? 5 : 7;          // buttons, fields
+    const int cardR = kFluent ? 8 : 10;
+
+    // generic rules first: a later rule of equal specificity wins, so the special buttons below override them
+    QString s = QStringLiteral(
+        "QScrollArea, QScrollArea > QWidget > QWidget#page { background: transparent; }"
+        "QPushButton { background: %CONTROL%; color: palette(window-text); border: 1px solid %CONTROLLINE%;"
+        " border-radius: %R%px; padding: 5px 14px; min-height: 18px; }"
+        "QPushButton:hover { background: %HOVER%; }"
+        "QPushButton:pressed { background: %PRESSED%; }"
+        "QPushButton:disabled { color: %FAINT%; background: %SUBTLE%; border-color: %LINE%; }"
+        "QPushButton:default { background: %ACCENT%; color: %ONACCENT%; border-color: %ACCENTDARK%; }"
+        "QPushButton:default:hover { background: %ACCENTHOVER%; }"
+        "QPushButton:default:pressed { background: %ACCENTDARK%; }"
+        "QPushButton:default:disabled { color: %FAINT%; background: %SUBTLE%; border-color: %LINE%; }"
+        "QPushButton:flat { background: transparent; border: none; color: %LINK%; padding: 4px 8px; min-height: 0; }"
+        "QPushButton:flat:hover { background: %SUBTLE%; }"
+        "QPushButton:flat:pressed { background: %PRESSED%; }"
+        "QPushButton[pick=\"true\"] { text-align: left; padding: 7px 12px; }"
+        "QPushButton[pick=\"true\"]:checked { border-color: %ACCENT%; background: %ACCENTTINT%; }"
+        "QPushButton[big=\"true\"] { padding: 16px 14px; border-radius: %CARDR%px; text-align: left; }"
+        "QPushButton#back { border: none; border-radius: 13px; background: transparent; padding: 0; min-height: 0; }"
+        "QPushButton#back:hover { background: %SUBTLE%; }"
+        "QPushButton[tab=\"true\"] { border: none; border-bottom: 2px solid transparent; border-radius: 0;"
+        " padding: 9px 12px 7px 12px; min-height: 0; background: transparent; color: %MUTED%; }"
+        "QPushButton[tab=\"true\"]:hover { color: palette(window-text); background: transparent; border-bottom-color: %LINE%; }"
+        "QPushButton[tab=\"true\"]:pressed { background: transparent; }"
+        "QPushButton[tab=\"true\"]:checked { color: palette(window-text); font-weight: 600; border-bottom-color: %ACCENT%; }"
+        "QFrame[seg=\"true\"] { background: %SUBTLE%; border-radius: 8px; }"
+        "QFrame[seg=\"true\"] QPushButton { border: 1px solid transparent; border-radius: 6px; padding: 4px 12px;"
+        " min-height: 0; background: transparent; color: palette(window-text); }"
+        "QFrame[seg=\"true\"] QPushButton:hover { background: %SUBTLE%; }"
+        "QFrame[seg=\"true\"] QPushButton:checked { background: %SEGON%; border-color: %LINE%; font-weight: 600; }"
+        "QFrame[card=\"true\"] { background: %CARD%; border: 1px solid %LINE%; border-radius: %CARDR%px; }"
+        "QFrame#sep { background: %LINE%; border: none; }"
+        "QLineEdit { background: %CONTROL%; border: 1px solid %CONTROLLINE%; border-radius: %R%px; padding: 5px 6px; min-height: 18px;"
+        " selection-background-color: %ACCENT%; selection-color: %ONACCENT%; }"
+        "QLineEdit:focus { border-color: %ACCENT%; }"
+        "QLineEdit:disabled { color: %FAINT%; }"
+        "QPlainTextEdit { background: %CONTROL%; border: 1px solid %LINE%; border-radius: %CARDR%px; padding: 4px; }"
+        "QWidget#status { background: %CARD%; border-bottom: 1px solid %LINE%; }"
+        "QWidget#applyBar { background: rgba(255, 159, 10, 45); border-top: 1px solid %LINE%; }"
+        "QLabel[secondary=\"true\"] { color: %MUTED%; }"
+        "QLabel[error=\"true\"] { color: #ff3b30; }"
+        "QLabel#code { font-family: Menlo, Consolas, monospace; font-size: 22px; font-weight: 600; letter-spacing: 3px; }"
+        "QWidget#dim { background: rgba(0, 0, 0, %DIM%); }"
+        "QFrame#sheet { background: palette(window); border: 1px solid %LINE%; border-radius: 14px; }");
+    if (kFluent) {   // macOS overlay scroll bars already look right
+        s += QStringLiteral(
+            "QScrollBar:vertical { background: transparent; width: 10px; margin: 2px 1px; }"
+            "QScrollBar:horizontal { background: transparent; height: 10px; margin: 1px 2px; }"
+            "QScrollBar::handle { background: rgba(128, 128, 128, 120); border-radius: 3px; margin: 1px; }"
+            "QScrollBar::handle:vertical { min-height: 32px; }"
+            "QScrollBar::handle:horizontal { min-width: 32px; }"
+            "QScrollBar::handle:hover { background: rgba(128, 128, 128, 190); }"
+            "QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }"
+            "QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }");
+    }
+    const QList<QPair<QString, QString>> vars = {
+        {QStringLiteral("%CONTROLLINE%"), controlLine}, {QStringLiteral("%CONTROL%"), control},
+        {QStringLiteral("%HOVER%"), hover}, {QStringLiteral("%PRESSED%"), pressed},
+        {QStringLiteral("%SUBTLE%"), subtle}, {QStringLiteral("%FAINT%"), faint}, {QStringLiteral("%MUTED%"), muted},
+        {QStringLiteral("%LINE%"), line}, {QStringLiteral("%CARDR%"), QString::number(cardR)},
+        {QStringLiteral("%CARD%"), card}, {QStringLiteral("%R%"), QString::number(r)},
+        {QStringLiteral("%ACCENTHOVER%"), (dark ? accent.lighter(112) : accent.darker(108)).name()},
+        {QStringLiteral("%ACCENTDARK%"), accent.darker(118).name()},
+        {QStringLiteral("%ACCENTTINT%"), rgba(accent, dark ? 50 : 30)},
+        {QStringLiteral("%ACCENT%"), accent.name()}, {QStringLiteral("%ONACCENT%"), onAccent},
+        {QStringLiteral("%LINK%"), link},
+        {QStringLiteral("%SEGON%"), dark ? QStringLiteral("rgba(255, 255, 255, 46)") : QStringLiteral("#ffffff")},
+        {QStringLiteral("%DIM%"), QString::number(dark ? 110 : 70)},
+    };
+    for (const auto& v : vars) {
+        s.replace(v.first, v.second);
+    }
+    return s;
 }
 
 QFont smallFont(const QFont& base)
@@ -214,7 +332,7 @@ protected:
         }
         const QRectF track = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
         const qreal radius = track.height() / 2;
-        const QColor accent = palette().color(QPalette::Highlight);
+        const QColor accent = accentColor(palette());
         const QColor text = palette().color(QPalette::WindowText);
         const bool on = m_Pos > 0.5;
         if (kFluent) {
@@ -268,7 +386,9 @@ protected:
         if (underMouse() || isDown()) {
             QColor hover = palette().color(QPalette::WindowText);
             hover.setAlphaF(isDown() ? 0.10 : 0.05);
-            p.fillRect(rect(), hover);
+            p.setPen(Qt::NoPen);
+            p.setBrush(hover);
+            p.drawRoundedRect(QRectF(rect()).adjusted(4, 3, -4, -3), 6, 6);
         }
         const QColor text = palette().color(QPalette::WindowText);
         if (danger) {
@@ -338,7 +458,7 @@ protected:
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing);
         const QColor text = palette().color(QPalette::WindowText);
-        const QColor accent = palette().color(QPalette::Highlight);
+        const QColor accent = accentColor(palette());
         QColor back = text;
         back.setAlphaF(0.05);
         p.setPen(Qt::NoPen);
@@ -416,11 +536,13 @@ private:
     }
     void paintScreen(QPainter& p, const QRectF& r, const Cell& c, bool over) const
     {
-        const QColor accent = palette().color(QPalette::Highlight);
-        p.setPen(c.picked ? QPen(accent, 3) : c.me || over ? QPen(accent, 2) : QPen(palette().color(QPalette::Midlight), 1));
+        const QColor accent = accentColor(palette());
+        QColor edge = palette().color(QPalette::WindowText);
+        edge.setAlphaF(0.18);   // Midlight is invisible in macOS dark mode
+        p.setPen(c.picked ? QPen(accent, 3) : c.me || over ? QPen(accent, 2) : QPen(edge, 1));
         QColor fill = palette().color(QPalette::Base);
         if (c.picked) {
-            fill = palette().color(QPalette::Highlight);
+            fill = accent;
             fill.setAlphaF(0.15);
         }
         p.setBrush(fill);
@@ -449,11 +571,13 @@ QLabel* secondary(const QString& text, QWidget* parent = nullptr)
 
 void addSection(QVBoxLayout* page, const QString& text)
 {
-    auto* label = secondary(text);
+    auto* label = new QLabel(text);
+    label->setWordWrap(true);
     QFont f = label->font();
     f.setBold(true);
+    f.setPointSizeF(f.pointSizeF() * 1.08);
     label->setFont(f);
-    label->setContentsMargins(4, 10, 4, 0);
+    label->setContentsMargins(4, 12, 4, 2);
     page->addWidget(label);
 }
 
@@ -474,10 +598,10 @@ void addToCard(QFrame* card, QWidget* row)
     if (layout->count() > 0) {
         auto* holder = new QWidget;
         auto* h = new QHBoxLayout(holder);
-        h->setContentsMargins(12, 0, 0, 0);
+        h->setContentsMargins(14, 0, 0, 0);
         auto* line = new QFrame;
         line->setFixedHeight(1);
-        line->setStyleSheet(QStringLiteral("background: palette(midlight);"));
+        line->setObjectName(QStringLiteral("sep"));
         h->addWidget(line);
         layout->addWidget(holder);
     }
@@ -488,10 +612,10 @@ void addToCard(QFrame* card, QWidget* row)
 QWidget* makeRow(const QString& title, const QString& sub, QWidget* control)
 {
     auto* row = new QWidget;
-    row->setMinimumHeight(40);
+    row->setMinimumHeight(42);
     auto* h = new QHBoxLayout(row);
-    h->setContentsMargins(12, 7, 12, 7);
-    h->setSpacing(10);
+    h->setContentsMargins(14, 8, 14, 8);
+    h->setSpacing(12);
     auto* text = new QVBoxLayout;
     text->setSpacing(1);
     auto* titleLabel = new QLabel(title);
@@ -659,27 +783,12 @@ TrayPopover::TrayPopover(MainWindow& mainWindow) :
     setWindowIcon(mainWindow.windowIcon());
     setMinimumSize(720, 640);
     resize(860, 760);
-    setStyleSheet(QStringLiteral(
-        "QScrollArea, QScrollArea > QWidget > QWidget#page { background: transparent; }"
-        "QFrame[seg=\"true\"] { background: palette(midlight); border-radius: 8px; }"
-        "QFrame[seg=\"true\"] QPushButton { border: none; border-radius: 6px; padding: 4px 8px;"
-        " background: transparent; color: palette(window-text); }"
-        "QFrame[seg=\"true\"] QPushButton:checked { background: palette(base); font-weight: 600; }"
-        "QPushButton#back { border: none; border-radius: 13px; background: transparent; }"
-        "QPushButton#back:hover { background: palette(midlight); }"
-        "QPushButton[tab=\"true\"] { border: none; border-bottom: 2px solid transparent; border-radius: 0;"
-        " padding: 8px 12px; background: transparent; color: palette(placeholder-text); }"
-        "QPushButton[tab=\"true\"]:hover { color: palette(window-text); }"
-        "QPushButton[tab=\"true\"]:checked { color: palette(window-text); font-weight: 600;"
-        " border-bottom-color: palette(highlight); }"
-        "QPushButton[pick=\"true\"] { text-align: left; padding: 6px 10px; }"
-        "QWidget#status { background: palette(base); border-bottom: 1px solid palette(midlight); }"
-        "QWidget#applyBar { background: rgba(255, 159, 10, 45); border-top: 1px solid palette(midlight); }"
-        "QLabel[error=\"true\"] { color: #ff3b30; }"
-        "QLabel#code { font-family: Menlo, Consolas, monospace; font-size: 22px; font-weight: 600; letter-spacing: 3px; }"
-        "QWidget#dim { background: rgba(0, 0, 0, 70); }"
-        "QFrame#sheet { background: palette(window); border-radius: 14px; }"
-        "QPushButton[big=\"true\"] { padding: 16px 14px; border-radius: 10px; text-align: left; }"));
+    if (kFluent) {   // Windows 11 text face, with the Korean face it pairs with
+        QFont f = font();
+        f.setFamilies({QStringLiteral("Segoe UI Variable Text"), QStringLiteral("Segoe UI"), QStringLiteral("Malgun Gothic")});
+        setFont(f);
+    }
+    setStyleSheet(lookSheet(palette()));
 
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
@@ -706,7 +815,7 @@ TrayPopover::TrayPopover(MainWindow& mainWindow) :
     layout->addWidget(m_Tabs);
     auto* line = new QFrame;
     line->setFixedHeight(1);
-    line->setStyleSheet(QStringLiteral("background: palette(midlight);"));
+    line->setObjectName(QStringLiteral("sep"));
     layout->addWidget(line);
 
     m_Header = new QWidget;
@@ -800,6 +909,7 @@ QStringList TrayPopover::sections() const
 // ---------------------------------------------------------------- applying changes
 void TrayPopover::coreStarted()
 {
+    m_Main.appConfig().saveSettings();   // the snapshot must hold what runs now, e.g. 자동 찾기 lives in memory only
     m_Applied.clear();
     QSettings& settings = m_Main.settings();
     for (const QString& key : settings.allKeys()) {
@@ -847,6 +957,8 @@ void TrayPopover::undoPending()
         }
         m_Main.appConfig().loadSettings();
         m_Main.serverConfig().loadSettings();
+        m_Main.loadSettings();   // the config-file choice and server IP live in its widgets
+        m_Main.ui_->m_pCheckBoxAutoConfig->setChecked(m_Main.appConfig().autoConfig());
         m_Main.updatePhoneServer();
         m_Main.updatePeerLink();
         m_Main.m_pTabBridge->stop();
@@ -1091,7 +1203,7 @@ void TrayPopover::buildStatus(QHBoxLayout* bar)
 
     QString title;
     QString detail = m_Main.ui_->m_pStatusLabel->text();   // MainWindow's sentence, e.g. why it fails
-    QColor color = palette().color(QPalette::Mid);
+    QColor color(0x8e, 0x8e, 0x93);
     if (!running) {
         title = tr("꺼짐");
         detail = tr("꺼져 있습니다. '시작'을 누르면 연결합니다.");
@@ -1124,6 +1236,7 @@ void TrayPopover::buildStatus(QHBoxLayout* bar)
         }
     }
 
+    m_Status->setStyleSheet(running ? QStringLiteral("QWidget#status { background: %1; }").arg(rgba(color, isDark(palette()) ? 40 : 28)) : QString());
     auto* dot = new QLabel;
     dot->setFixedSize(12, 12);
     dot->setStyleSheet(QStringLiteral("background: %1; border-radius: 6px;").arg(color.name()));
@@ -1218,7 +1331,12 @@ void TrayPopover::buildConnection(QVBoxLayout* box)
                 runOutside([this]() {
                     m_Main.ui_->m_pCheckBoxAutoConfig->setChecked(false);
                     m_Main.saveSettings();
-                    rebuildTop();   // connects once an IP is given
+                    m_Main.appConfig().saveSettings();
+                    // was only searching: use the saved IP right away, like the old 'IP 입력'
+                    if (m_Main.connection_state() == AppConnectionState::CONNECTING && !m_Main.hostname().isEmpty()) {
+                        m_Main.restart_cmd_app();
+                    }
+                    rebuildTop();
                 });
             });
             addToCard(card, makeRow(tr("연결할 키보드 PC"),
@@ -1243,8 +1361,7 @@ void TrayPopover::buildConnection(QVBoxLayout* box)
                             const bool changed = i != combo->currentIndex();
                             combo->setCurrentIndex(i);   // a running client reconnects by itself
                             if (m_Main.connection_state() == AppConnectionState::DISCONNECTED) {
-                                m_Main.refreshNetwork();
-                                m_Main.start_cmd_app();
+                                m_Main.start_cmd_app();   // no refreshNetwork(): it would clear the list just picked from
                             } else if (!changed) {
                                 rebuildTop();
                             }
@@ -1262,7 +1379,12 @@ void TrayPopover::buildConnection(QVBoxLayout* box)
             auto* go = new QPushButton(tr("연결"));
             go->setDefault(true);
             auto* error = errorLabel();
-            connect(go, &QPushButton::clicked, this, [this, field, error]() { connectTo(field->text().trimmed(), error); });
+            connect(go, &QPushButton::clicked, this, [this, field, error]() {
+                connectTo(field->text().trimmed(), error);
+                if (error->text().isEmpty()) {   // accepted: refresh() stops waiting for the edit to finish
+                    field->setProperty("lastGood", field->text().trimmed());
+                }
+            });
             connect(field, &QLineEdit::returnPressed, go, &QPushButton::click);
             auto* autoFind = new QPushButton(tr("자동으로 찾기"));
             autoFind->setFlat(true);
@@ -2437,13 +2559,21 @@ bool TrayPopover::event(QEvent* event)
     if ((event->type() == QEvent::Show || event->type() == QEvent::Hide) && !event->spontaneous()) {
         m_Main.showInDock(event->type() == QEvent::Show);
     }
+    if (event->type() == QEvent::ApplicationPaletteChange) {   // light/dark switched while open
+        setStyleSheet(lookSheet(QGuiApplication::palette()));
+    }
     return QWidget::event(event);
 }
 
 void TrayPopover::keyPressEvent(QKeyEvent* event)
 {
     if (event->key() == Qt::Key_Escape) {
-        if (m_Sheet) {
+        if (m_Sheet && !m_Main.appConfig().setupDone()) {   // the first-run guide: Esc = 건너뛰기
+            finishGuide();
+            m_Stack = {sections().first()};
+            rebuildTop();
+            showTop();
+        } else if (m_Sheet) {
             showSheet(nullptr);
             rebuildTop();   // like 취소: puts a role switch back
         } else {
@@ -2586,7 +2716,7 @@ void TrayPopover::askPlacement(const QString& screenName)
     auto* me = new QLabel(titleOf(QStringLiteral("this")));
     me->setAlignment(Qt::AlignCenter);
     me->setMinimumSize(86, 40);
-    me->setStyleSheet(QStringLiteral("border: 2px solid palette(highlight); border-radius: 6px; font-weight: 600;"));
+    me->setStyleSheet(QStringLiteral("border: 2px solid %1; border-radius: 6px; font-weight: 600;").arg(accentColor(palette()).name()));
     grid->addWidget(me, 1, 1);
     auto* gridBox = new QHBoxLayout;
     gridBox->addStretch();

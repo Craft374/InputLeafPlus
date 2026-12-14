@@ -1552,7 +1552,7 @@ void MainWindow::updateZeroconfService()
                 m_pZeroconfService = nullptr;
             }
 
-            if (m_AppConfig->autoConfig() || app_role() == AppRole::Server) {
+            if (ui_->m_pCheckBoxAutoConfig->isChecked() || app_role() == AppRole::Server) {
                 m_pZeroconfService = new ZeroconfService(this);
             }
         }
@@ -1966,7 +1966,9 @@ void MainWindow::autoAddScreen(const QString name)
     }
     appendLogInfo(tr("'%1' PC를 화면 배치에 추가했습니다.").arg(name));
     QTimer::singleShot(0, this, [this, name]() {
-        restart_cmd_app();
+        if (m_ExpectedRunningState == kStarted) {   // switched off: the new layout applies at the next start
+            restart_cmd_app();
+        }
         if (m_pPopover != nullptr) {
             m_pPopover->askPlacement(name);
         }
@@ -2076,8 +2078,11 @@ void MainWindow::on_m_pCheckBoxAutoConfig_toggled(bool checked)
     if (!isBonjourRunning() && checked) {
         if (!m_SuppressAutoConfigWarning) {
             offerBonjourDownload();
+        } else {
+            appendLogError(tr("Bonjour 서비스가 실행 중이 아니라 이번에는 자동 찾기 없이 IP로 연결합니다."));
         }
-
+        // keeps the saved choice: right after login Bonjour may simply not be up yet
+        const QSignalBlocker block(ui_->m_pCheckBoxAutoConfig);
         ui_->m_pCheckBoxAutoConfig->setChecked(false);
         return;
     }

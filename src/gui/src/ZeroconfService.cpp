@@ -117,17 +117,18 @@ ZeroconfService::ZeroconfService(MainWindow* mainWindow) :
     if (m_pMainWindow->app_role() == AppRole::Server) {
         if (registerService(true)) {
             zeroconf_browser_ = std::make_unique<ZeroconfBrowser>(this);
+            connect(zeroconf_browser_.get(), &ZeroconfBrowser::error, this, &ZeroconfService::errorHandle);
             connect(zeroconf_browser_.get(), &ZeroconfBrowser::currentRecordsChanged, this, &ZeroconfService::clientDetected);
             zeroconf_browser_->browseForType(QLatin1String(m_ClientServiceName));
         }
     }
     else {
         zeroconf_browser_ = std::make_unique<ZeroconfBrowser>(this);
+        // before browsing: a browse that fails at once reports it synchronously
+        connect(zeroconf_browser_.get(), &ZeroconfBrowser::error, this, &ZeroconfService::errorHandle);
         connect(zeroconf_browser_.get(), &ZeroconfBrowser::currentRecordsChanged, this, &ZeroconfService::serverDetected);
         zeroconf_browser_->browseForType(QLatin1String(m_ServerServiceName));
     }
-
-    connect(zeroconf_browser_.get(), &ZeroconfBrowser::error, this, &ZeroconfService::errorHandle);
 }
 
 ZeroconfService::~ZeroconfService() = default;
@@ -196,8 +197,8 @@ void ZeroconfService::peerResolved(const QString& host, const QByteArray& txtRec
 
 void ZeroconfService::errorHandle(DNSServiceErrorType errorCode)
 {
-    QMessageBox::critical(nullptr, tr("Zero configuration service"),
-        tr("Error code: %1.").arg(errorCode));
+    // logged, not a modal box: it can fire inside updateZeroconfService, which holds its mutex
+    m_pMainWindow->appendLogError(tr("자동 찾기(Bonjour) 오류 %1 — Bonjour 서비스가 켜져 있는지 확인하세요.").arg(errorCode));
 }
 
 bool ZeroconfService::registerService(bool server)
