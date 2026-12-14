@@ -460,8 +460,8 @@ MainWindow::MainWindow(QSettings& settings, AppConfig& appConfig) :
     // sign-out / shut down: the service outlives this app (Fast Startup even keeps it through
     // power-off) and would keep connecting without it
     connect(qApp, &QGuiApplication::commitDataRequest, this, [this]() {
-        if (appConfig().processMode() == Service) {
-            m_IpcClient.sendCommand(QString(), appConfig().elevateMode());
+        if (this->appConfig().processMode() == Service) {
+            m_IpcClient.sendCommand(QString(), this->appConfig().elevateMode());
             m_IpcClient.flush();
         }
     });
