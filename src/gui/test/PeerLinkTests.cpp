@@ -94,6 +94,9 @@ TEST(PeerLinkTests, PairingCode)
     EXPECT_FALSE(isValidPairingCode("abcdefg"));
     EXPECT_FALSE(isValidPairingCode(""));
     EXPECT_TRUE(isValidPairingCode("abcdefgh"));
+    EXPECT_FALSE(isValidPairingCode("file:///C:/Users/me/Downloads/a.pdf"));
+    EXPECT_FALSE(isValidPairingCode("abcdefgh\n"));
+    EXPECT_FALSE(isValidPairingCode(QString(33, 'a')));
 }
 
 TEST(PeerLinkTests, DeriveKey)

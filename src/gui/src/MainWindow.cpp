@@ -438,9 +438,9 @@ MainWindow::MainWindow(QSettings& settings, AppConfig& appConfig) :
             }
         }
     });
-    connect(m_pFileClip, &FileClip::notice, this, [this](const QString& text) {
+    connect(m_pFileClip, &FileClip::notice, this, [this](const QString& text, bool popup) {
         appendLogInfo(text);
-        if (m_pTrayIcon) {
+        if (popup && m_pTrayIcon) {
             m_pTrayIcon->showMessage(tr("파일 복사"), text, QSystemTrayIcon::Information);
         }
     });

@@ -31,6 +31,7 @@ struct Offer {
     const std::atomic<bool>& quitting;
     std::atomic<bool> cancelled{false};         // this download only; pasting again starts a new one
     std::atomic<bool> arrived{false};           // the list is here
+    std::atomic<bool> pasting{false};           // the user pasted it: only then a failure may pop up
     std::atomic<bool> listed{false},             // ready to be put on the clipboard
                       retired{false}, gone{false}, filling{false};
     std::atomic<quint64> stamp{0};              // clipboard change number this offer belongs to
@@ -60,13 +61,14 @@ public:
     void serve(QTcpSocket* socket, const QByteArray& session, const QByteArray& id);   // PeerLink's file handler
     void codeChanged() { ++codeVersion_; }      // cuts what was opened with the old code
     void testPeer(const std::function<void(peerlink::Dial)>& done);   // same code on both PCs?
+    const QString& problem() const { return problem_; }     // why the last copy did not get here, "" if it did
     std::function<QStringList()> copied = fileclip::copiedPaths;
 signals:
-    void notice(const QString& text);
+    void notice(const QString& text, bool popup);
     void reached(const QString& host);
 private:
     void run(const std::function<void()>& work, QTcpSocket* socket = nullptr);   // socket: moves along
-    void tell(const QString& text);
+    void tell(const QString& text, bool popup);
     void tick();
     std::function<fileclip::Peer()> peer_;
     std::atomic<bool> quitting_{false};
@@ -77,7 +79,6 @@ private:
     fileclip::OfferPtr current_;
     QList<std::weak_ptr<fileclip::Offer>> offers_;
     QPointer<QProgressDialog> progress_;
-    QString lastNotice_;
+    QString problem_, lastNotice_;
     QDeadlineTimer noticeAgain_{0};
-    bool toldNoCode_ = false;
 };

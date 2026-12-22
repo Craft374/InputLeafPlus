@@ -82,6 +82,7 @@ public:
                 QString why;
                 if (!offer_->remote.piece(index_, pieceAt_, &piece_, &why)) {
                     piece_.clear();
+                    offer_->pasting = true;
                     if (offer_->notice && !why.isEmpty()) offer_->notice(why);
                     return HRESULT_FROM_WIN32(ERROR_NETNAME_DELETED);   // never a short S_OK: that would look like a finished file
                 }

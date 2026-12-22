@@ -18,6 +18,7 @@
 #include <QPasswordDigestor>
 #include <QPointer>
 #include <QRandomGenerator>
+#include <QRegularExpression>
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTimer>
@@ -155,7 +156,9 @@ QString generatePairingCode()
 
 bool isValidPairingCode(const QString& code)
 {
-    return code.size() >= 8;
+    // a file pasted into the code field arrives as "file:///C:/..." and must not pass
+    static const QRegularExpression made(QStringLiteral("\\A[A-Za-z0-9]{8,32}\\z"));
+    return made.match(code).hasMatch();
 }
 
 // The code is brute-forceable offline from one hello/proof pair; PBKDF2 makes every guess cost ~60000 hashes.
@@ -301,7 +304,7 @@ bool PeerLink::listen(quint16 port, const QString& pairingCode)
     close();
     pairingKey_.clear();
     if (!isValidPairingCode(pairingCode)) {
-        error_ = tr("연결 코드는 8자 이상이어야 합니다");
+        error_ = tr("연결 코드는 영문과 숫자 8~32자여야 합니다");
         return false;
     }
     pairingKey_ = deriveKey(pairingCode);   // once here, never per hello
@@ -480,7 +483,7 @@ void PeerLink::requestSwap(const QString& host, quint16 port, const QString& pai
 {
     if (!isValidPairingCode(pairingCode)) {
         SwapReply r;
-        r.why = tr("연결 코드는 8자 이상이어야 합니다");
+        r.why = tr("연결 코드는 영문과 숫자 8~32자여야 합니다");
         QTimer::singleShot(0, [done, r] { done(r); });   // never call back re-entrantly
         return;
     }

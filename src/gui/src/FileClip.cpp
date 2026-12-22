@@ -25,6 +25,7 @@ FileClip::FileClip(std::function<Peer()> peer, QObject* parent) : QObject(parent
     auto* timer = new QTimer(this);
     connect(timer, &QTimer::timeout, this, &FileClip::tick);
     timer->start(500);
+    connect(this, &FileClip::reached, this, [this] { problem_.clear(); });
 }
 
 FileClip::~FileClip()
@@ -43,12 +44,18 @@ void FileClip::run(const std::function<void()>& work, QTcpSocket* socket)
     thread->start();
 }
 
-void FileClip::tell(const QString& text)
+// Copying alone never pops up: most copies are not meant for the other PC.
+void FileClip::tell(const QString& text, bool popup)
 {
+    if (!popup) {
+        problem_ = text;
+        emit notice(text, false);
+        return;
+    }
     if (text == lastNotice_ && !noticeAgain_.hasExpired()) return;
     lastNotice_ = text;
     noticeAgain_.setRemainingTime(60000);
-    emit notice(text);
+    emit notice(text, true);
 }
 
 void FileClip::filesCopiedOnOtherPc()
@@ -57,11 +64,7 @@ void FileClip::filesCopiedOnOtherPc()
     const QString marker = remoteMarker();
     if (marker.isEmpty()) return;               // a replayed log line, or something newer is there
     const Peer peer = peer_();
-    if (peer.key.isEmpty()) {
-        if (!toldNoCode_) tell(tr("파일을 붙여넣으려면 두 PC에 같은 연결 코드가 필요합니다. 설정 → 일반 → 두 PC 연결 코드"));
-        toldNoCode_ = true;
-        return;
-    }
+    if (peer.key.isEmpty()) return;             // the settings page says that a code is needed
     if (current_ && current_->marker == marker && !current_->gone) {    // the core sends one copy twice at times
         current_->stamp = stamp;
         if (current_->listed) publish(current_);
@@ -70,7 +73,9 @@ void FileClip::filesCopiedOnOtherPc()
     if (current_) current_->retired = true;
     const OfferPtr offer = std::make_shared<Offer>(peer, marker, quitting_);
     offer->stamp = stamp;
-    offer->notice = [this](const QString& text) { QMetaObject::invokeMethod(this, [this, text] { tell(text); }); };
+    offer->notice = [this, raw = offer.get()](const QString& text) {    // raw: the offer must not own itself
+        QMetaObject::invokeMethod(this, [this, text, popup = bool(raw->pasting)] { tell(text, popup); });
+    };
     current_ = offer;
     offers_ << offer;
     run([this, offer] {
@@ -87,7 +92,7 @@ void FileClip::filesCopiedOnOtherPc()
         if (!why.isEmpty() && !quitting_) offer->notice(why);
     });
     QTimer::singleShot(3000, this, [this, offer] {
-        if (!offer->arrived && !offer->gone) tell(tr("다른 PC의 파일 목록을 기다리는 중입니다. 그 PC 화면에 '허용' 창이 떠 있으면 눌러 주세요."));
+        if (!offer->arrived && !offer->gone) tell(tr("다른 PC의 파일 목록을 기다리는 중입니다. 그 PC 화면에 '허용' 창이 떠 있으면 눌러 주세요."), false);
     });
 }
 

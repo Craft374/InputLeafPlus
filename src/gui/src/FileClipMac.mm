@@ -181,6 +181,7 @@ static bool stageOnce(const OfferPtr& offer, bool eager, QString* why)
         const auto awake = keepAwake();
         offer->cancelled = false;
         offer->filling = true;
+        offer->pasting = !eager;
         why->clear();
         full = receiveAll(*offer, paths, part, why);
         offer->remote.hangUp();

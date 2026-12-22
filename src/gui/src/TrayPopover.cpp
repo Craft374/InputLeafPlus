@@ -2399,11 +2399,15 @@ void TrayPopover::buildClipboard(QVBoxLayout* page)
 #if defined(Q_OS_MAC) || defined(Q_OS_WIN)
     const AppConfig& app = m_Main.appConfig();
     const bool ready = app.peerLinkEnabled() && peerlink::isValidPairingCode(app.peerPairingCode());
+    const QString problem = ready ? m_Main.m_pFileClip->problem() : QString();
     QFrame* files = addCard(page);
     auto* row = new RowButton(Ic::Doc, QColor(0x0a, 0x84, 0xff), true, tr("파일 복사"),
-                              ready ? tr("준비됨") : tr("연결 코드가 필요합니다"), files);
+                              !ready ? tr("연결 코드가 필요합니다") : problem.isEmpty() ? tr("준비됨") : tr("확인 필요"), files);
     connect(row, &QAbstractButton::clicked, this, [this]() { push(QStringLiteral("pair")); });
     addToCard(files, row);
+    if (!problem.isEmpty()) {
+        page->addWidget(secondary(problem));
+    }
 #endif
     if (serverOnlyNotice(page)) {
         return;
@@ -2520,9 +2524,8 @@ void TrayPopover::buildPairing(QVBoxLayout* page)
         m_Main.updatePeerLink();
         QTimer::singleShot(0, this, [this]() { showTop(); });
     })));
-    // neither a copy button nor selectable text: a copied code would cross to the other PC on the
-    // clipboard, which is not encrypted. In fours, to read it out.
-    QString shown = config.peerPairingCode();
+    // in fours, to read it out
+    QString shown = valid ? config.peerPairingCode() : QString();
     for (qsizetype i = 4; i < shown.size(); i += 5) {
         shown.insert(i, QLatin1Char(' '));
     }
@@ -2530,6 +2533,7 @@ void TrayPopover::buildPairing(QVBoxLayout* page)
     code->setObjectName(QStringLiteral("code"));
     code->setTextFormat(Qt::PlainText);
     code->setAlignment(Qt::AlignCenter);
+    code->setWordWrap(true);
     code->setContentsMargins(0, 12, 0, 4);
     addToCard(card, code);
     auto* buttons = new QWidget;
@@ -2539,6 +2543,9 @@ void TrayPopover::buildPairing(QVBoxLayout* page)
     auto* fresh = new QPushButton(tr("새로 만들기"));
     connect(fresh, &QPushButton::clicked, this, [this]() { useCode(peerlink::generatePairingCode()); });
     h->addWidget(fresh);
+    if (valid) {
+        h->addWidget(makeCopyButton(config.peerPairingCode()));
+    }
     h->addStretch();
     static_cast<QVBoxLayout*>(card->layout())->addWidget(buttons);
     page->addWidget(status);
@@ -2553,9 +2560,8 @@ void TrayPopover::buildPairing(QVBoxLayout* page)
         if (typed != m_Main.appConfig().peerPairingCode() && typed.size() == 12) {
             typed = typed.toLower();
         }
-        static const QRegularExpression ascii(QStringLiteral("^[!-~]{8,}$"));   // not typed with 한글 on
-        if (!ascii.match(typed).hasMatch()) {
-            status->setText(tr("코드는 영문과 숫자 8자 이상입니다. 한/영 키를 확인하고 다시 입력하세요."));
+        if (!peerlink::isValidPairingCode(typed)) {   // typed with 한글 on, or something else was copied
+            status->setText(tr("코드가 아닙니다. 영문과 숫자 8~32자입니다. 한/영 키를 확인하거나 코드를 다시 복사하세요."));
             return false;
         }
         useCode(typed);
