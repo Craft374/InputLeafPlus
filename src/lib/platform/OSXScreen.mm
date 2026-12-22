@@ -1143,13 +1143,14 @@ OSXScreen::restoreInputSourceHotKey()
 }
 
 bool
-OSXScreen::setClipboard(ClipboardID, const IClipboard* src)
+OSXScreen::setClipboard(ClipboardID id, const IClipboard* src)
 {
-    if (src != nullptr) {
-		LOG_DEBUG("setting clipboard");
-		return Clipboard::copy(&m_pasteboard, src);
+	// the selection is always empty here and used to wipe the clipboard that arrived just before it
+	if (id == kClipboardSelection || src == nullptr) {
+		return true;
 	}
-	return true;
+	LOG_DEBUG("setting clipboard");
+	return Clipboard::copy(&m_pasteboard, src);
 }
 
 void

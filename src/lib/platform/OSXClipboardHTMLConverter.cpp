@@ -18,8 +18,6 @@
 
 #include "platform/OSXClipboardHTMLConverter.h"
 
-#include "base/Unicode.h"
-
 namespace inputleap {
 
 OSXClipboardHTMLConverter::OSXClipboardHTMLConverter()
@@ -44,51 +42,18 @@ OSXClipboardHTMLConverter::getOSXFormat() const
     return CFSTR("public.html");
 }
 
-std::string OSXClipboardHTMLConverter::convertString(const std::string& data,
-                                                     CFStringEncoding fromEncoding,
-                                                     CFStringEncoding toEncoding)
-{
-    CFStringRef stringRef = CFStringCreateWithCString(
-                                kCFAllocatorDefault,
-                                data.c_str(), fromEncoding);
-
-    if (stringRef == nullptr) {
-        return {};
-    }
-
-    CFIndex buffSize;
-    CFRange entireString = CFRangeMake(0, CFStringGetLength(stringRef));
-
-    CFStringGetBytes(stringRef, entireString, toEncoding, 0, false, nullptr, 0, &buffSize);
-
-    char* buffer = new char[buffSize];
-
-    if (buffer == nullptr) {
-        CFRelease(stringRef);
-        return {};
-    }
-
-    CFStringGetBytes(stringRef, entireString, toEncoding,
-                     0, false, (std::uint8_t*)buffer, buffSize, nullptr);
-
-    std::string result(buffer, buffSize);
-
-    delete[] buffer;
-    CFRelease(stringRef);
-
-    return result;
-}
+// Both sides are UTF-8 already. Mac apps guess the encoding of public.html without this, and guess
+// wrong for Korean (browsers write the same tag).
+static const std::string kCharset = "<meta charset='utf-8'>";
 
 std::string OSXClipboardHTMLConverter::doFromIClipboard(const std::string& data) const
 {
-    return convertString(data, kCFStringEncodingUTF8,
-                CFStringGetSystemEncoding());
+    return kCharset + data;
 }
 
 std::string OSXClipboardHTMLConverter::doToIClipboard(const std::string& data) const
 {
-    return convertString(data, CFStringGetSystemEncoding(),
-                kCFStringEncodingUTF8);
+    return data.compare(0, kCharset.size(), kCharset) == 0 ? data.substr(kCharset.size()) : data;
 }
 
 } // namespace inputleap

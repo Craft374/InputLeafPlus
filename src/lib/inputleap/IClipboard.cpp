@@ -27,31 +27,34 @@ void IClipboard::unmarshall(IClipboard* clipboard, const std::string& data, Time
     assert(clipboard != nullptr);
 
     const char* index = data.data();
+    const char* const end = index + data.size();
 
     if (clipboard->open(time)) {
         // clear existing data
         clipboard->clear();
 
         // read the number of formats
-        const std::uint32_t numFormats = readUInt32(index);
-        index += 4;
+        const std::uint32_t numFormats = data.size() >= 4 ? readUInt32(index) : 0;
+        index += numFormats ? 4 : 0;
 
         // read each format
-        for (std::uint32_t i = 0; i < numFormats; ++i) {
+        for (std::uint32_t i = 0; i < numFormats && end - index >= 8; ++i) {
             // get the format id
-            IClipboard::EFormat format =
-                static_cast<IClipboard::EFormat>(readUInt32(index));
+            const std::uint32_t format = readUInt32(index);
             index += 4;
 
             // get the size of the format data
             std::uint32_t size = readUInt32(index);
             index += 4;
+            if (size > static_cast<std::size_t>(end - index)) {
+                break;      // sizes come from the network
+            }
 
             // save the data if it's a known format.  if either the client
             // or server supports more clipboard formats than the other
             // then one of them will get a format >= kNumFormats here.
-            if (format <IClipboard::kNumFormats) {
-                clipboard->add(format, std::string(index, size));
+            if (format < IClipboard::kNumFormats) {
+                clipboard->add(static_cast<IClipboard::EFormat>(format), std::string(index, size));
             }
             index += size;
         }
@@ -132,7 +135,11 @@ IClipboard::copy(IClipboard* dst, const IClipboard* src, Time time)
                                 format != IClipboard::kNumFormats; ++format) {
                     IClipboard::EFormat eFormat = static_cast<IClipboard::EFormat>(format);
                     if (src->has(eFormat)) {
-                        dst->add(eFormat, src->get(eFormat));
+                        std::string data = src->get(eFormat);
+                        // apps that prefer HTML would paste nothing instead of the text
+                        if (eFormat != IClipboard::kHTML || !data.empty()) {
+                            dst->add(eFormat, data);
+                        }
                     }
                 }
                 success = true;

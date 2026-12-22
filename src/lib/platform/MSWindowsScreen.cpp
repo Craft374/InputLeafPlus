@@ -382,8 +382,12 @@ void MSWindowsScreen::send_drag_thread()
 }
 
 bool
-MSWindowsScreen::setClipboard(ClipboardID, const IClipboard* src)
+MSWindowsScreen::setClipboard(ClipboardID id, const IClipboard* src)
 {
+    // the selection is always empty here and used to wipe the clipboard that arrived just before it
+    if (id == kClipboardSelection) {
+        return true;
+    }
     MSWindowsClipboard dst(m_window);
     if (src != nullptr) {
         // save clipboard data

@@ -481,6 +481,10 @@ void Server::switchScreen(BaseClientProxy* dst, std::int32_t x, std::int32_t y, 
 		if (m_enableClipboard) {
 			// send the clipboard data to new active screen
 			for (ClipboardID id = 0; id < kClipboardEnd; ++id) {
+				// the selection is never filled in; an empty one wipes the clipboard sent just before it
+				if (id == kClipboardSelection && m_clipboards[id].m_clipboardData.size() <= 4) {   // just the format count
+					continue;
+				}
 				// Hackity hackity hack
 				if (m_clipboards[id].m_clipboard.marshall().size() > m_maximumClipboardSize) {
 					continue;

@@ -398,4 +398,49 @@ TEST(ClipboardTests, copy_withSingleText_clipboardsAreEqual)
     EXPECT_EQ("test string!", actual);
 }
 
+TEST(ClipboardTests, copy_emptyHtml_isLeftOut)
+{
+    Clipboard src, dst;
+    src.open(0);
+    src.add(IClipboard::kText, "text");
+    src.add(IClipboard::kHTML, "");
+    src.close();
+
+    ASSERT_TRUE(IClipboard::copy(&dst, &src));
+
+    dst.open(0);
+    EXPECT_TRUE(dst.has(IClipboard::kText));
+    EXPECT_FALSE(dst.has(IClipboard::kHTML));
+}
+
+// The bytes come from the network. Run under AddressSanitizer to see reads past the end.
+TEST(ClipboardTests, unmarshall_brokenData_keepsOnlyWholeFormats)
+{
+    Clipboard src;
+    src.open(0);
+    src.add(IClipboard::kText, "first");
+    src.add(IClipboard::kHTML, "second");
+    src.close();
+    const std::string whole = src.marshall();
+
+    for (std::size_t size = 0; size <= whole.size(); ++size) {
+        Clipboard clipboard;
+        clipboard.unmarshall(whole.substr(0, size), 0);
+        clipboard.open(0);
+        EXPECT_EQ(size >= 4 + 8 + 5, clipboard.has(IClipboard::kText)) << size;
+        EXPECT_EQ(size == whole.size(), clipboard.has(IClipboard::kHTML)) << size;
+    }
+
+    using namespace std::string_literals;
+    for (const std::string& bad : {"\0\0\0\1\0\0\0\0\xff\xff\xff\xff" "ab"s,      // huge size
+                                   "\0\0\0\1\xff\xff\xff\xff\0\0\0\2" "ab"s}) {   // format -1
+        Clipboard clipboard;
+        clipboard.unmarshall(bad, 0);
+        clipboard.open(0);
+        for (int format = 0; format != IClipboard::kNumFormats; ++format) {
+            EXPECT_FALSE(clipboard.has(static_cast<IClipboard::EFormat>(format)));
+        }
+    }
+}
+
 } // namespace inputleap

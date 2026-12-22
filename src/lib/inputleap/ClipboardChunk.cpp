@@ -76,6 +76,11 @@ int ClipboardChunk::assemble(inputleap::IStream* stream, std::string& dataCached
         return kStart;
     }
     else if (mark == kDataChunk) {
+        if (dataCached.size() + data.size() > s_expectedSize) {   // more than announced: don't let it grow forever
+            LOG_ERR("clipboard data is larger than announced");
+            dataCached.clear();
+            return kError;
+        }
         dataCached.append(data);
         return kNotFinish;
     }
