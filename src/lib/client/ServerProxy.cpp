@@ -864,6 +864,12 @@ ServerProxy::infoAcknowledgment()
 void
 ServerProxy::fileChunkReceived()
 {
+    if (!m_client->dragDropEnabled()) { // read and drop: nobody here asked for a file
+        std::uint8_t mark = 0;
+        std::string ignored;
+        ProtocolUtil::readf(m_stream, kMsgDFileTransfer + 4, &mark, &ignored);
+        return;
+    }
     int result = FileChunk::assemble(
                     m_stream,
                     m_client->getReceivedFileData(),

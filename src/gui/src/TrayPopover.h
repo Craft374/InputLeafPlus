@@ -49,6 +49,8 @@ public:
     void askPlacement(const QString& screenName);
     // the core is starting with the settings as they are now: what 되돌리기 goes back to
     void coreStarted();
+    // these were just saved and are not connection settings: 되돌리기 leaves them alone
+    void keepOnUndo(const QStringList& keys);
 
 protected:
     bool event(QEvent* event) override;
@@ -99,6 +101,7 @@ private:
     void buildClipboard(QVBoxLayout* page);
     void buildPhone(QVBoxLayout* page);
     void buildPairing(QVBoxLayout* page);
+    void useCode(const QString& code);
     void buildLog(QVBoxLayout* page);
     void buildGeneral(QVBoxLayout* page);
     void buildAdvanced(QVBoxLayout* page);

@@ -443,4 +443,21 @@ TEST(ClipboardTests, unmarshall_brokenData_keepsOnlyWholeFormats)
     }
 }
 
+// only a mark that files were copied; the apps carry the files themselves
+TEST(ClipboardTests, copy_filesMark_survivesTheNetwork)
+{
+    Clipboard src;
+    src.open(0);
+    src.add(IClipboard::kFiles, "mark");
+    src.close();
+    Clipboard received;
+    received.unmarshall(src.marshall(), 0);
+    Clipboard dst;
+    ASSERT_TRUE(IClipboard::copy(&dst, &received));
+    dst.open(0);
+    ASSERT_TRUE(dst.has(IClipboard::kFiles));
+    EXPECT_EQ("mark", dst.get(IClipboard::kFiles));
+    EXPECT_FALSE(dst.has(IClipboard::kText));
+}
+
 } // namespace inputleap

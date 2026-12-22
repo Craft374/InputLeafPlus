@@ -32,6 +32,18 @@
     <string>© InputLeap contributors</string>
     <key>NSInputMonitoringUsageDescription</key>
     <string>지정한 USB 키보드를 Mac에서만 사용하려면 키보드 입력 확인 권한이 필요합니다.</string>
+    <key>NSDesktopFolderUsageDescription</key>
+    <string>복사한 파일을 다른 PC로 보내려면 필요합니다.</string>
+    <key>NSDocumentsFolderUsageDescription</key>
+    <string>복사한 파일을 다른 PC로 보내려면 필요합니다.</string>
+    <key>NSDownloadsFolderUsageDescription</key>
+    <string>복사한 파일을 다른 PC로 보내려면 필요합니다.</string>
+    <key>NSRemovableVolumesUsageDescription</key>
+    <string>복사한 파일을 다른 PC로 보내려면 필요합니다.</string>
+    <key>NSNetworkVolumesUsageDescription</key>
+    <string>복사한 파일을 다른 PC로 보내려면 필요합니다.</string>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>내 다른 PC와 연결하려면 필요합니다.</string>
     <key>LSMinimumSystemVersion</key>
     <string>10.12.0</string>
   </dict>

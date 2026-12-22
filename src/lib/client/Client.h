@@ -123,6 +123,8 @@ public:
     //! Return received file data
     std::string& getReceivedFileData() { return m_receivedFileData; }
 
+    bool dragDropEnabled() const { return m_args.m_enableDragDrop; }
+
     //! Return drag file list
     DragFileList getDragFileList() { return m_dragFileList; }
 

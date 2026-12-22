@@ -182,6 +182,8 @@ public:
     //! Return received file data
     std::string& getReceivedFileData() { return m_receivedFileData; }
 
+    bool dragDropEnabled() const { return m_args.m_enableDragDrop; }
+
     //! Return fake drag file list
     DragFileList getFakeDragFileList() { return m_fakeDragFileList; }
 

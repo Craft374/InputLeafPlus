@@ -463,9 +463,22 @@ OSXScreen::getClipboard(ClipboardID id, IClipboard* dst) const
 	if (id == kClipboardSelection) {
 		return false;
 	}
+	// nothing of this Mac's own there: an empty copy would wipe the other PC's clipboard
+	if (m_pasteboard.empty() || m_pasteboard.hasRemoteFiles()) {
+		return false;
+	}
 	const long count = [[NSPasteboard generalPasteboard] changeCount];
 	if (count != m_pasteboardCacheCount) {
-		Clipboard::copy(&m_pasteboardCache, &m_pasteboard);
+		if (m_pasteboard.hasLocalFiles()) {
+			// only the fact travels here, not the name text and icon Finder adds; the id is new for every copy
+			m_pasteboardCache.open(0);
+			m_pasteboardCache.clear();
+			m_pasteboardCache.add(IClipboard::kFiles,
+			                      "m" + std::to_string(static_cast<long long>([NSDate date].timeIntervalSince1970 * 1000)));
+			m_pasteboardCache.close();
+		} else {
+			Clipboard::copy(&m_pasteboardCache, &m_pasteboard);
+		}
 		m_pasteboardCacheCount = count;
 	}
 	Clipboard::copy(dst, &m_pasteboardCache);
@@ -1150,16 +1163,25 @@ OSXScreen::setClipboard(ClipboardID id, const IClipboard* src)
 		return true;
 	}
 	LOG_DEBUG("setting clipboard");
-	return Clipboard::copy(&m_pasteboard, src);
+	const bool ok = Clipboard::copy(&m_pasteboard, src);
+	if (ok && m_pasteboard.hasRemoteFiles()) {
+		LOG_PRINT("files copied on the other PC");	// the app reads this line and fetches them
+	}
+	return ok;
 }
 
 void
 OSXScreen::checkClipboards()
 {
 	LOG_DEBUG2("checking clipboard");
-	if (m_pasteboard.synchronize()) {
-		LOG_DEBUG("clipboard changed");
-        sendClipboardEvent(EventType::CLIPBOARD_GRABBED, kClipboardClipboard);
+	m_pasteboardChanged = m_pasteboard.synchronize() || m_pasteboardChanged;
+	// still empty: another program is between clearing and writing, look again next time
+	if (m_pasteboardChanged && !m_pasteboard.empty()) {
+		m_pasteboardChanged = false;
+		if (!m_pasteboard.hasRemoteFiles()) {
+			LOG_DEBUG("clipboard changed");
+			sendClipboardEvent(EventType::CLIPBOARD_GRABBED, kClipboardClipboard);
+		}
 	}
 }
 

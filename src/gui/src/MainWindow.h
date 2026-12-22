@@ -59,6 +59,7 @@ class QInputLeapApplication;
 class SetupWizard;
 class ZeroconfService;
 class PhoneServer;
+class FileClip;
 class TabBridge;
 class TrayPopover;
 
@@ -178,6 +179,8 @@ public slots:
         void requestSwapTo(const QStringList& hosts, int index, const peerlink::SwapRequest& request, bool iAmServer);
         void refreshNetwork();
         peerlink::SwapReply handleSwapRequest(const peerlink::SwapRequest& request);
+        QStringList peerHosts() const;           // where the other PC may be, best guess first
+        void openPairingPort();                  // Windows firewall; asks for permission the first time
         void applyRole(AppRole newRole, const QString& peerHost, int peerPort);
         bool adoptLayout(const QVariantMap& layout, const QString& oldServer, QString* why);
         QString swapBlocker() const;
@@ -209,6 +212,9 @@ public slots:
         PhoneServer* m_pPhoneServer = nullptr;   // owned through QObject parent
         TabBridge* m_pTabBridge = nullptr;       // owned through QObject parent
         PeerLink* m_pPeerLink = nullptr;         // owned through QObject parent
+#if defined(Q_OS_MAC) || defined(Q_OS_WIN)
+        FileClip* m_pFileClip = nullptr;         // files copied on one PC, pasted on the other
+#endif
         bool m_SwapInProgress = false;
         QString m_PeerIpHint;   // the other PC's address as announced over Bonjour (fresh after wifi changes)
         QString m_LivePeerAddress;   // the other PC's address on the running InputLeap connection

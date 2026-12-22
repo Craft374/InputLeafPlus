@@ -85,7 +85,7 @@ TEST(PeerLinkTests, PairingCode)
     QString previous;
     for (int i = 0; i < 50; ++i) {
         const QString code = generatePairingCode();
-        ASSERT_EQ(code.size(), 8);
+        ASSERT_EQ(code.size(), 12);
         for (QChar c : code)
             EXPECT_TRUE(alphabet.contains(c)) << qPrintable(code);
         EXPECT_TRUE(isValidPairingCode(code));

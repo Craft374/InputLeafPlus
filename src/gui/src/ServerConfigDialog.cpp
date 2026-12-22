@@ -59,7 +59,6 @@ ServerConfigDialog::ServerConfigDialog(QWidget* parent, ServerConfig& config, co
 
     ui_->m_pCheckBoxIgnoreAutoConfigClient->setChecked(serverConfig().ignoreAutoConfigClient());
 
-    ui_->m_pCheckBoxEnableDragAndDrop->setChecked(serverConfig().enableDragAndDrop());
 
     ui_->m_pCheckBoxEnableClipboard->setChecked(serverConfig().clipboardSharing());
     ui_->m_pSpinBoxClipboardSizeLimit->setValue(serverConfig().clipboardSharingSize());
@@ -101,7 +100,6 @@ void ServerConfigDialog::accept()
                                    ui_->m_pCheckBoxCornerBottomRight->isChecked());
     serverConfig().setSwitchCornerSize(ui_->m_pSpinBoxSwitchCornerSize->value());
     serverConfig().setIgnoreAutoConfigClient(ui_->m_pCheckBoxIgnoreAutoConfigClient->isChecked());
-    serverConfig().setEnableDragAndDrop(ui_->m_pCheckBoxEnableDragAndDrop->isChecked());
     serverConfig().setClipboardSharing(ui_->m_pCheckBoxEnableClipboard->isChecked());
     serverConfig().setClipboardSharingSize(ui_->m_pSpinBoxClipboardSizeLimit->value());
 

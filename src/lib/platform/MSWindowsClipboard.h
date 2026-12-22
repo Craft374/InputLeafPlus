@@ -55,6 +55,8 @@ public:
 
     //! Test if clipboard is owned by InputLeap
     static bool is_owned_by_us();
+    static bool has_remote_files();     // files copied on the other PC: our marker, or the app's paste offer
+    static bool has_local_files();      // files copied on this PC
 
     // IClipboard overrides
     virtual bool clear();

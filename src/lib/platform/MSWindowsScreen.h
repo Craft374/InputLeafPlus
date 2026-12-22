@@ -296,6 +296,8 @@ private:
     HWND m_window;
     HWND m_nextClipboardWindow;
     bool m_ownClipboard;
+    // id of the last file copy; the clipboard sequence number also moves when a format is merely read
+    std::string m_filesId = "w" + std::to_string(GetTickCount64());
 
     // one desk per desktop and a cond var to communicate with it
     MSWindowsDesks* m_desks;

@@ -514,6 +514,12 @@ void ClientProxy1_6::keepAlive()
 void ClientProxy1_6::fileChunkReceived()
 {
     Server* server = getServer();
+    if (!server->dragDropEnabled()) {   // read and drop: nobody here asked for a file
+        std::uint8_t mark = 0;
+        std::string ignored;
+        ProtocolUtil::readf(getStream(), kMsgDFileTransfer + 4, &mark, &ignored);
+        return;
+    }
     int result = FileChunk::assemble(getStream(), server->getReceivedFileData(),
                                      server->getExpectedFileSize());
 

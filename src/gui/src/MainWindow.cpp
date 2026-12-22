@@ -27,6 +27,9 @@
 #include "ui_MainWindow.h"
 
 #include "AboutDialog.h"
+#if defined(Q_OS_MAC) || defined(Q_OS_WIN)
+#include "FileClip.h"
+#endif
 #include "ScreenName.h"
 #include "ServerConfigDialog.h"
 #include "SettingsDialog.h"
@@ -418,6 +421,30 @@ MainWindow::MainWindow(QSettings& settings, AppConfig& appConfig) :
     });
     m_pPeerLink = new PeerLink(this);
     m_pPeerLink->setHandler([this](const peerlink::SwapRequest& request) { return handleSwapRequest(request); });
+#if defined(Q_OS_MAC) || defined(Q_OS_WIN)
+    m_pFileClip = new FileClip([this] {   // no parent: the destructor needs it gone at the right moment
+        return fileclip::Peer{peerHosts(), static_cast<quint16>(this->appConfig().peerLinkPort()),
+                              this->appConfig().peerLinkEnabled() ? m_pPeerLink->pairingKey() : QByteArray()};
+    });
+    m_pPeerLink->setFileHandler([this](QTcpSocket* socket, const QByteArray& session, const QByteArray& id) {
+        m_pFileClip->serve(socket, session, id);
+    });
+    connect(m_pFileClip, &FileClip::reached, this, [this](const QString& host) {
+        if (this->appConfig().peerAddress() != host) {
+            this->appConfig().setPeerAddress(host);
+            this->appConfig().saveSettings();
+            if (m_pPopover) {
+                m_pPopover->keepOnUndo({QStringLiteral("peerAddress")});
+            }
+        }
+    });
+    connect(m_pFileClip, &FileClip::notice, this, [this](const QString& text) {
+        appendLogInfo(text);
+        if (m_pTrayIcon) {
+            m_pTrayIcon->showMessage(tr("파일 복사"), text, QSystemTrayIcon::Information);
+        }
+    });
+#endif
 #if !defined(Q_OS_MAC) && !defined(Q_OS_WIN)
     ui_->m_pButtonQuit->hide();
 #endif
@@ -499,6 +526,10 @@ MainWindow::~MainWindow()
         m_ExpectedRunningState = kStopped;
         stopDesktop();
     }
+#if defined(Q_OS_MAC) || defined(Q_OS_WIN)
+    delete m_pFileClip;   // after the core, which would take the emptied clipboard for a new copy
+    m_pFileClip = nullptr;
+#endif
 
     saveSettings();
 
@@ -850,6 +881,12 @@ void MainWindow::checkConnected(const QString& line)
         return;
     }
 
+#if defined(Q_OS_MAC) || defined(Q_OS_WIN)
+    if (line.contains(QLatin1String("files copied on the other PC"))) {   // OSXScreen / MSWindowsScreen::setClipboard
+        m_pFileClip->filesCopiedOnOtherPc();
+    }
+#endif
+
     // The phone page picks gesture keys for the screen under the cursor (Server.cpp logs every
     // switch at INFO; below that level the page falls back to this PC's OS).
     static const QRegularExpression switched(QString::fromLatin1(R"re((?:switch|jump) from ".*" to "(.*)" at -?\d+,-?\d+)re"));
@@ -1024,14 +1061,6 @@ void MainWindow::start_cmd_app()
         }
 #endif
     }
-
-#ifndef Q_OS_LINUX
-
-    if (m_ServerConfig.enableDragAndDrop()) {
-        args << "--enable-drag-drop";
-    }
-
-#endif
 
 #if defined(Q_OS_WIN)
     // on windows, the profile directory changes depending on the user that
@@ -1741,6 +1770,9 @@ void MainWindow::updatePhoneScreen(const QString& activeScreen)
 void MainWindow::updatePeerLink()
 {
     m_pPeerLink->close();
+#if defined(Q_OS_MAC) || defined(Q_OS_WIN)
+    m_pFileClip->codeChanged();   // cuts what was opened with the old code
+#endif
     if (!appConfig().peerLinkEnabled() || appConfig().wizardShouldRun()) {
         return;
     }
@@ -1804,25 +1836,38 @@ static QString cleanHost(QString host)
     return host.trimmed();
 }
 
-void MainWindow::beginSwap()
+QStringList MainWindow::peerHosts() const
 {
-    const QString title = tr("역할 교환");
-    QString why = swapBlocker();
-    const bool iAmServer = app_role() == AppRole::Server;
     // the live connection first, then the freshly announced address (a remembered one goes stale
     // when the wifi changes)
     QStringList hosts;
-    for (const QString& candidate : {m_LivePeerAddress, m_PeerIpHint, appConfig().peerAddress(),
-                                     iAmServer ? QString() : hostname()}) {
+    for (const QString& candidate : {m_LivePeerAddress, m_PeerIpHint, m_AppConfig->peerAddress(),
+                                     app_role() == AppRole::Server ? QString() : hostname()}) {
         const QString host = cleanHost(candidate);
         if (!host.isEmpty() && !hosts.contains(host)) {
             hosts << host;
         }
     }
+    return hosts;
+}
+
+void MainWindow::openPairingPort()
+{
+#if defined(Q_OS_WIN)
+    std::thread([port = appConfig().peerLinkPort()]() { ensureServerFirewallRule(port); }).detach();
+#endif
+}
+
+void MainWindow::beginSwap()
+{
+    const QString title = tr("역할 교환");
+    QString why = swapBlocker();
+    const bool iAmServer = app_role() == AppRole::Server;
+    const QStringList hosts = peerHosts();
     if (why.isEmpty() && !appConfig().peerLinkEnabled()) {
-        why = tr("왼쪽 메뉴 '키보드 PC 바꾸기'에서 '사용'을 먼저 켜 주세요. 두 PC 모두 켜야 합니다.");
+        why = tr("설정 → 일반 → 두 PC 연결 코드에서 '사용'을 먼저 켜 주세요. 두 PC 모두 켜야 합니다.");
     } else if (why.isEmpty() && !peerlink::isValidPairingCode(appConfig().peerPairingCode())) {
-        why = tr("왼쪽 메뉴 '키보드 PC 바꾸기'에서 두 PC에 같은 페어링 코드(8자 이상)를 넣어 주세요.");
+        why = tr("설정 → 일반 → 두 PC 연결 코드에서 두 PC에 같은 코드를 넣어 주세요.");
     } else if (why.isEmpty() && hosts.isEmpty()) {
         why = tr("상대 PC를 아직 찾지 못했습니다. 두 PC를 먼저 서버/클라이언트로 연결하면 상대 주소가 자동으로 잡힙니다.");
     }

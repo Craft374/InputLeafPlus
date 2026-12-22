@@ -30,6 +30,20 @@
 
 namespace inputleap {
 
+namespace {
+
+const CFStringRef kFilesFlavor = CFSTR("com.inputleafplus.files");      // also in the app's FileClipMac.mm
+
+class OSXClipboardFilesConverter : public IOSXClipboardConverter {
+public:
+    IClipboard::EFormat getFormat() const override { return IClipboard::kFiles; }
+    CFStringRef getOSXFormat() const override { return kFilesFlavor; }
+    std::string fromIClipboard(const std::string& id) const override { return id; }
+    std::string toIClipboard(const std::string& id) const override { return id; }
+};
+
+} // namespace
+
 OSXClipboard::OSXClipboard() :
     m_time(0),
     m_pboard(nullptr)
@@ -42,6 +56,7 @@ OSXClipboard::OSXClipboard() :
     m_converters.push_back(new OSXClipboardUTF8Converter);
     m_converters.push_back(new OSXClipboardUTF16Converter);
     m_converters.push_back(new OSXClipboardTextConverter);
+    m_converters.push_back(new OSXClipboardFilesConverter);
 
 
 
@@ -94,6 +109,32 @@ OSXClipboard::synchronize()
         return true;
     }
     return false;
+}
+
+bool OSXClipboard::empty() const
+{
+    ItemCount count = 0;
+    return m_pboard == nullptr || PasteboardGetItemCount(m_pboard, &count) != noErr || count == 0;
+}
+
+bool OSXClipboard::hasFlavor(CFStringRef type) const
+{
+    PasteboardItemID item;
+    PasteboardFlavorFlags flags;
+    return m_pboard != nullptr && PasteboardGetItemIdentifier(m_pboard, 1, &item) == noErr &&
+        PasteboardGetItemFlavorFlags(m_pboard, item, type, &flags) == noErr;
+}
+
+bool OSXClipboard::hasRemoteFiles() const
+{
+    return hasFlavor(kFilesFlavor);
+}
+
+bool OSXClipboard::hasLocalFiles() const
+{
+    // screenshot tools write a file URL plus a picture, which must stay a picture; Finder's only picture is the icon
+    return hasFlavor(CFSTR("public.file-url")) && !hasRemoteFiles() &&
+        (hasFlavor(CFSTR("com.apple.finder.noderef")) || hasFlavor(CFSTR("com.apple.icns")) || !has(kBitmap));
 }
 
 void OSXClipboard::add(EFormat format, const std::string& data)

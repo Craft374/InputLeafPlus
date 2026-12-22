@@ -21,6 +21,7 @@
 #include <functional>
 
 class QTcpServer;
+class QTcpSocket;
 
 namespace peerlink {
 
@@ -44,9 +45,16 @@ struct SwapReply {
     bool unreachable = false;  // filled by the REQUESTING PeerLink: no connection was made (bad name, wrong IP, offline)
 };
 
-QString generatePairingCode();            // 8 chars from an unambiguous alphabet, QRandomGenerator::system()
-bool isValidPairingCode(const QString&);  // >= 8 chars
+QString generatePairingCode();            // 12 chars from an unambiguous alphabet, QRandomGenerator::system()
+bool isValidPairingCode(const QString&);  // >= 8 chars: codes made by older versions keep working
 QByteArray deriveKey(const QString& code); // PBKDF2 stretch (slow, ~tens of ms); the HMAC key for all proofs
+
+// Blocking caller side for a worker thread: the listener proves it knows the code before it gets `body`.
+// An empty body stops after that proof (connection test). `session` is the key for what follows.
+enum class Dial { Ok, Unreachable, WrongCode };
+Dial dial(QTcpSocket* socket, const QString& host, quint16 port, const QByteArray& key, const QByteArray& body,
+          QByteArray* session, const std::function<bool()>& stopped);
+QByteArray randomNonce();                                               // 32 hex chars
 
 // Pure protocol helpers (no sockets), unit tested.
 QByteArray hmacHex(const QByteArray& key, const QByteArray& message);   // lowercase hex HMAC-SHA256
@@ -92,6 +100,11 @@ public:
     quint16 serverPort() const;                              // bound port (0 when not listening), for tests
     void setHandler(Handler handler);                        // invoked on the GUI thread for each AUTHENTICATED swap request
 
+    // An authenticated {"op":"files"} request: the handler owns the socket from here on (no parent, no connections).
+    using FileHandler = std::function<void(QTcpSocket* socket, const QByteArray& session, const QByteArray& id)>;
+    void setFileHandler(FileHandler handler) { fileHandler_ = std::move(handler); }
+    QByteArray pairingKey() const { return pairingKey_; }    // of the last listen(), "" for an invalid code
+
     // done() is called exactly once on the GUI thread (success, auth failure, timeout, refused connection, ...)
     void requestSwap(const QString& host, quint16 port, const QString& pairingCode,
                      const peerlink::SwapRequest& request, std::function<void(const peerlink::SwapReply&)> done);
@@ -103,6 +116,7 @@ private:
     QByteArray pairingKey_;           // deriveKey(pairing code)
     QString error_;
     Handler handler_;
+    FileHandler fileHandler_;
     bool busy_ = false;
     int pending_ = 0;                 // incoming connections still in the handshake
     peerlink::FailureLimiter failures_;

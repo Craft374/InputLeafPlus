@@ -66,6 +66,7 @@ public:
         kJpeg,            //!< JPEG format
         kTiff,            //!< TIFF format
         kWebp,            //!< WEBP format
+        kFiles,           //!< files were copied: only an id, the apps fetch the files themselves
         kNumFormats        //!< The number of clipboard formats
     };
 

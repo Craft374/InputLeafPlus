@@ -17,6 +17,9 @@
 #include "LogWindow.h"
 #include "MainWindow.h"
 #include "PeerLink.h"
+#if defined(Q_OS_MAC) || defined(Q_OS_WIN)
+#include "FileClip.h"
+#endif
 #include "PhoneServer.h"
 #include "ScreenName.h"
 #include "ServerConfigDialog.h"
@@ -43,6 +46,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QPainter>
+#include <QPointer>
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QScreen>
@@ -1155,6 +1159,15 @@ void TrayPopover::undoPending()
     showTop();
 }
 
+void TrayPopover::keepOnUndo(const QStringList& keys)
+{
+    for (const QString& key : keys) {
+        if (!m_Applied.isEmpty()) {
+            m_Applied.insert(key, m_Main.settings().value(key));
+        }
+    }
+}
+
 void TrayPopover::updateApplyBar()
 {
     m_ApplyText->setText(tr("바꾼 설정 %1개 — 적용하면 연결이 1~2초 끊겼다가 다시 붙습니다.").arg(m_Pending));
@@ -1772,7 +1785,7 @@ QString TrayPopover::titleOf(const QString& page) const
         {QStringLiteral("log"), tr("기록")},
         {QStringLiteral("settings"), tr("일반")},
         {QStringLiteral("usb"), tr("맥에서만 쓸 USB 장치")},
-        {QStringLiteral("pair"), tr("키보드 넘기기 준비")},
+        {QStringLiteral("pair"), tr("두 PC 연결 코드")},
         {QStringLiteral("adv"), tr("고급")},
     };
     if (page == QLatin1String("this")) {
@@ -2383,6 +2396,15 @@ void TrayPopover::buildGame(QVBoxLayout* page)
 
 void TrayPopover::buildClipboard(QVBoxLayout* page)
 {
+#if defined(Q_OS_MAC) || defined(Q_OS_WIN)
+    const AppConfig& app = m_Main.appConfig();
+    const bool ready = app.peerLinkEnabled() && peerlink::isValidPairingCode(app.peerPairingCode());
+    QFrame* files = addCard(page);
+    auto* row = new RowButton(Ic::Doc, QColor(0x0a, 0x84, 0xff), true, tr("파일 복사"),
+                              ready ? tr("준비됨") : tr("연결 코드가 필요합니다"), files);
+    connect(row, &QAbstractButton::clicked, this, [this]() { push(QStringLiteral("pair")); });
+    addToCard(files, row);
+#endif
     if (serverOnlyNotice(page)) {
         return;
     }
@@ -2392,22 +2414,17 @@ void TrayPopover::buildClipboard(QVBoxLayout* page)
         markChanged(true);
     };
     QFrame* card = addCard(page);
-    addToCard(card, makeRow(tr("클립보드 공유 (이미지 포함)"), QString(),
+    addToCard(card, makeRow(tr("클립보드 공유 (이미지·파일 포함)"), QString(),
         makeSwitch(config.clipboardSharing(), [this, saved](bool on, ToggleSwitch*) {
             m_Main.serverConfig().setClipboardSharing(on);
             saved();
             QTimer::singleShot(0, this, [this]() { rebuildTop(); });   // the quick switch above
         })));
-    addToCard(card, makeRow(tr("한 번에 보낼 최대 크기"), tr("큰 이미지가 안 넘어가면 늘리세요"), withUnit(
+    addToCard(card, makeRow(tr("한 번에 보낼 최대 크기"), tr("글자와 이미지에만 적용됩니다"), withUnit(
         makeNumberField(static_cast<int>(config.clipboardSharingSize() / 1000000), 1, 100, 44, [this, saved](int mb) {
             m_Main.serverConfig().setClipboardSharingSize(static_cast<size_t>(mb) * 1000000);
             saved();
         }), QStringLiteral("MB"))));
-    addToCard(card, makeRow(tr("파일을 끌어서 다른 기기로 옮기기"), QString(),
-        makeSwitch(config.enableDragAndDrop(), [this, saved](bool on, ToggleSwitch*) {
-            m_Main.serverConfig().setEnableDragAndDrop(on);
-            saved();
-        })));
 }
 
 void TrayPopover::buildPhone(QVBoxLayout* page)
@@ -2444,64 +2461,88 @@ void TrayPopover::buildPhone(QVBoxLayout* page)
     }
 }
 
+void TrayPopover::useCode(const QString& code)
+{
+    AppConfig& config = m_Main.appConfig();
+    config.setPeerPairingCode(code);
+    config.setPeerLinkEnabled(true);
+    config.saveSettings();
+    keepOnUndo({QStringLiteral("peerLinkEnabled"), QStringLiteral("peerPairingCode")});
+    m_Main.updatePeerLink();
+    m_Main.openPairingPort();
+    QTimer::singleShot(0, this, [this]() { showTop(); });
+}
+
 void TrayPopover::buildPairing(QVBoxLayout* page)
 {
     AppConfig& config = m_Main.appConfig();
-    const auto applied = [this]() {
-        m_Main.appConfig().saveSettings();
-        m_Main.updatePeerLink();
-    };
-    page->addWidget(secondary(tr("두 PC에 같은 코드가 있으면 첫 화면의 '키보드 넘기기' 버튼으로 키보드 쓰는 PC를 바꿀 수 있습니다.")));
+    const bool valid = peerlink::isValidPairingCode(config.peerPairingCode());
+    page->addWidget(secondary(tr("두 PC에 같은 코드를 넣으면 파일 복사와 키보드 넘기기를 쓸 수 있습니다.")));
     QFrame* card = addCard(page);
-    auto* error = secondary(QString());
-    error->hide();
-    addToCard(card, makeRow(tr("사용"), QString(), makeSwitch(config.peerLinkEnabled(), [this, applied, error](bool on, ToggleSwitch* sw) {
-        if (on && !peerlink::isValidPairingCode(m_Main.appConfig().peerPairingCode())) {
+    auto* status = secondary(QString());
+    addToCard(card, makeRow(tr("사용"), QString(), makeSwitch(config.peerLinkEnabled(), [this, valid, status](bool on, ToggleSwitch* sw) {
+        if (on && !valid) {
             sw->revert();
-            error->setText(tr("먼저 아래에서 코드를 만들거나 다른 PC의 코드를 입력하세요."));
-            error->show();
+            status->setText(tr("먼저 아래에서 코드를 만들거나 다른 PC의 코드를 입력하세요."));
             return;
         }
         m_Main.appConfig().setPeerLinkEnabled(on);
-        applied();
+        m_Main.appConfig().saveSettings();
+        keepOnUndo({QStringLiteral("peerLinkEnabled")});
+        m_Main.updatePeerLink();
+        QTimer::singleShot(0, this, [this]() { showTop(); });
     })));
-    auto* code = new QLabel(config.peerPairingCode().isEmpty() ? QStringLiteral("—") : config.peerPairingCode());
+    // neither a copy button nor selectable text: a copied code would cross to the other PC on the
+    // clipboard, which is not encrypted. In fours, to read it out.
+    QString shown = config.peerPairingCode();
+    for (qsizetype i = 4; i < shown.size(); i += 5) {
+        shown.insert(i, QLatin1Char(' '));
+    }
+    auto* code = new QLabel(shown.isEmpty() ? QStringLiteral("—") : shown);
     code->setObjectName(QStringLiteral("code"));
+    code->setTextFormat(Qt::PlainText);
     code->setAlignment(Qt::AlignCenter);
-    code->setTextInteractionFlags(Qt::TextSelectableByMouse);
     code->setContentsMargins(0, 12, 0, 4);
     addToCard(card, code);
     auto* buttons = new QWidget;
     auto* h = new QHBoxLayout(buttons);
     h->setContentsMargins(12, 0, 12, 10);
     h->addStretch();
-    auto* copy = new QPushButton(tr("복사"));
-    connect(copy, &QPushButton::clicked, copy, [this, copy]() {
-        QGuiApplication::clipboard()->setText(m_Main.appConfig().peerPairingCode());
-        copy->setText(tr("복사됨"));
-    });
     auto* fresh = new QPushButton(tr("새로 만들기"));
-    connect(fresh, &QPushButton::clicked, this, [this, applied]() {
-        m_Main.appConfig().setPeerPairingCode(peerlink::generatePairingCode());
-        applied();
-        QTimer::singleShot(0, this, [this]() { showTop(); });
-    });
-    h->addWidget(copy);
+    connect(fresh, &QPushButton::clicked, this, [this]() { useCode(peerlink::generatePairingCode()); });
     h->addWidget(fresh);
     h->addStretch();
     static_cast<QVBoxLayout*>(card->layout())->addWidget(buttons);
-    page->addWidget(error);
-    page->addWidget(secondary(tr("새로 만들기는 한 PC에서만 누르고, 다른 PC에는 아래 칸에 그 코드를 그대로 넣으세요.")));
+    page->addWidget(status);
+    page->addWidget(secondary(serverRole()
+        ? tr("다른 PC에서 만든 코드를 아래 칸에 입력하세요.")
+        : tr("여기서 '새로 만들기'를 누르고, 키보드가 있는 PC에 이 코드를 입력하세요.")));
     QFrame* input = addCard(page);
-    addToCard(input, makeRow(tr("코드 입력"), tr("8자 이상"), makeField(QString(), 130, [this, applied](const QString& text) {
-        if (!peerlink::isValidPairingCode(text)) {
+    addToCard(input, makeRow(tr("코드 입력"), tr("띄어쓰기는 상관없습니다"), makeField(QString(), 160, [this](const QString& text) {
+        QString typed = text;
+        typed.remove(QLatin1Char(' '));
+        // made codes are lowercase; one typed by hand on an older version may not be
+        if (typed != m_Main.appConfig().peerPairingCode() && typed.size() == 12) {
+            typed = typed.toLower();
+        }
+        if (!peerlink::isValidPairingCode(typed)) {
             return false;
         }
-        m_Main.appConfig().setPeerPairingCode(text);
-        applied();
-        QTimer::singleShot(0, this, [this]() { showTop(); });
+        useCode(typed);
         return true;
     })));
+#if defined(Q_OS_MAC) || defined(Q_OS_WIN)
+    if (valid && config.peerLinkEnabled()) {
+        status->setText(tr("확인하는 중입니다."));
+        m_Main.m_pFileClip->testPeer([label = QPointer<QLabel>(status)](peerlink::Dial result) {
+            if (label) {   // the page may be gone by now
+                label->setText(result == peerlink::Dial::Ok ? tr("두 PC가 연결됐습니다.")
+                    : result == peerlink::Dial::WrongCode   ? tr("두 PC의 코드가 다릅니다.")
+                    : tr("다른 PC에 연결하지 못했습니다. 다른 PC에서도 앱을 켜고 같은 코드를 넣어 주세요."));
+            }
+        });
+    }
+#endif
 }
 
 void TrayPopover::buildLog(QVBoxLayout* page)
@@ -2655,9 +2696,7 @@ void TrayPopover::buildGeneral(QVBoxLayout* page)
     addToCard(card, makeRow(tr("화면 밝기"), QString(),
         makeSegmented({tr("시스템대로"), tr("밝게"), tr("어둡게")}, m_Main.settings().value(schemeKey).toInt(), [this, schemeKey](int scheme) {
             m_Main.settings().setValue(schemeKey, scheme);
-            if (!m_Applied.isEmpty()) {
-                m_Applied.insert(schemeKey, scheme);   // 되돌리기 is for connection settings, not this
-            }
+            keepOnUndo({schemeKey});
             QGuiApplication::styleHints()->setColorScheme(static_cast<Qt::ColorScheme>(scheme));
         })));
 #endif

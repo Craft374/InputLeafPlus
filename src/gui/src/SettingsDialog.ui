@@ -500,14 +500,14 @@
               <item>
                <widget class="QCheckBox" name="m_pCheckBoxPeerEnabled">
                 <property name="text">
-                 <string>버튼 하나로 서버와 클라이언트 역할 바꾸기</string>
+                 <string>파일 복사와 역할 바꾸기 사용</string>
                 </property>
                </widget>
               </item>
               <item>
                <widget class="QLabel" name="m_pLabelPeerCode">
                 <property name="text">
-                 <string>페어링 코드</string>
+                 <string>연결 코드</string>
                 </property>
                 <property name="buddy">
                  <cstring>m_pLineEditPeerCode</cstring>
@@ -521,13 +521,6 @@
                 </property>
                 <item>
                  <widget class="QLineEdit" name="m_pLineEditPeerCode"/>
-                </item>
-                <item>
-                 <widget class="QPushButton" name="m_pButtonPeerCopy">
-                  <property name="text">
-                   <string>복사</string>
-                  </property>
-                 </widget>
                 </item>
                 <item>
                  <widget class="QPushButton" name="m_pButtonPeerNewCode">

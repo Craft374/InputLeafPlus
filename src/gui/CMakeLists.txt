@@ -198,6 +198,21 @@ if (WIN32)
     set_property(SOURCE res/win/InputLeap.rc PROPERTY COMPILE_FLAGS /nologo)
 endif()
 
+# copying files between the PCs
+if (APPLE OR WIN32)
+    list(APPEND GUI_COMMON_SOURCE_FILES src/FileChannel.cpp)
+    list(APPEND GUI_COMMON_HEADER_FILES src/FileChannel.h)
+    list(APPEND GUI_SOURCE_FILES src/FileClip.cpp)
+    list(APPEND GUI_HEADER_FILES src/FileClip.h)
+endif()
+if (APPLE)
+    list(APPEND GUI_SOURCE_FILES src/FileClipMac.mm)
+    set_source_files_properties(src/FileClipMac.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc" SKIP_UNITY_BUILD_INCLUSION TRUE)
+elseif (WIN32)
+    list(APPEND GUI_SOURCE_FILES src/FileClipWin.cpp)
+    set_source_files_properties(src/FileClipWin.cpp PROPERTIES SKIP_UNITY_BUILD_INCLUSION TRUE)
+endif()
+
 add_executable (input-leap WIN32
     ${GUI_COMMON_SOURCE_FILES}
     ${GUI_COMMON_HEADER_FILES}
@@ -233,12 +248,12 @@ if (BUILD_MSWINDOWS)
     target_link_libraries (input-leap ${DNSSD_LIB})
 endif()
 if (WIN32)
-    target_link_libraries(input-leap user32)
+    target_link_libraries(input-leap user32 ole32 shell32 uuid)
 endif()
 if (BUILD_CARBON)
     find_library(APPSERVICES_LIB ApplicationServices)
     find_library(IOKIT_LIB IOKit)
-    target_link_libraries(input-leap ${APPSERVICES_LIB} ${IOKIT_LIB})
+    target_link_libraries(input-leap ${APPSERVICES_LIB} ${IOKIT_LIB} "-framework AppKit")
 endif()
 if (BUILD_XWINDOWS OR BUILD_LIBEI)
     target_link_libraries (input-leap dns_sd Threads::Threads)
@@ -282,6 +297,9 @@ if(INPUTLEAP_BUILD_TESTS)
         test/TabBridgeCoreTests.cpp
         test/main.cpp
     )
+    if (APPLE OR WIN32)
+        list(APPEND GUI_TEST_SOURCE_FILES test/FileChannelTests.cpp)
+    endif()
 
     add_executable(guiunittests
         ${GUI_TEST_SOURCE_FILES}

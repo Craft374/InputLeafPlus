@@ -44,6 +44,7 @@
 #include <Shlobj.h>
 #include <comutil.h>
 #include <algorithm>
+#include <chrono>
 
 //
 // add backwards compatible multihead support (and suppress bogus warning).
@@ -391,7 +392,11 @@ MSWindowsScreen::setClipboard(ClipboardID id, const IClipboard* src)
     MSWindowsClipboard dst(m_window);
     if (src != nullptr) {
         // save clipboard data
-        return Clipboard::copy(&dst, src);
+        const bool ok = Clipboard::copy(&dst, src);
+        if (ok && MSWindowsClipboard::has_remote_files()) {
+            LOG_PRINT("files copied on the other PC");  // the app reads this line and fetches them
+        }
+        return ok;
     }
     else {
         // assert clipboard ownership
@@ -509,6 +514,17 @@ MSWindowsScreen::getClipboard(ClipboardID id, IClipboard* dst) const
     // Windows has no X11-style selection; mirroring the clipboard there sent every copy twice
     if (id == kClipboardSelection) {
         return false;
+    }
+    // nothing of this PC's own there, and reading it would make the mouse wait for the app
+    if (MSWindowsClipboard::has_remote_files()) {
+        return false;
+    }
+    if (MSWindowsClipboard::has_local_files()) {
+        dst->open(0);
+        dst->clear();
+        dst->add(IClipboard::kFiles, m_filesId);
+        dst->close();
+        return true;
     }
     MSWindowsClipboard src(m_window);
     return Clipboard::copy(dst, &src);
@@ -1461,6 +1477,10 @@ MSWindowsScreen::onDisplayChange()
 bool
 MSWindowsScreen::onClipboardChange()
 {
+    if (MSWindowsClipboard::has_local_files()) {
+        m_filesId = "w" + std::to_string(std::chrono::system_clock::now().time_since_epoch().count());
+    }
+
     // now notify client that somebody changed the clipboard (unless
     // we're the owner).
     if (!MSWindowsClipboard::is_owned_by_us()) {

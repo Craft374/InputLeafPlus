@@ -11,6 +11,7 @@
 
 #include <QCryptographicHash>
 #include <QDateTime>
+#include <QDeadlineTimer>
 #include <QJsonDocument>
 #include <QJsonValue>
 #include <QMessageAuthenticationCode>
@@ -33,13 +34,6 @@ constexpr int kReplyMs = 45000;         // receiver may block its GUI (modal dia
 constexpr int kMaxPendingIncoming = 16;
 constexpr int kMaxFields = 10000;       // layout keys (ServerConfig::fromVariantMap validates semantics)
 constexpr int kMaxText = 1024;
-
-QByteArray randomNonce()
-{
-    quint32 words[4];
-    QRandomGenerator::system()->fillRange(words);
-    return QByteArray(reinterpret_cast<const char*>(words), sizeof(words)).toHex();
-}
 
 QJsonObject toJson(const QVariantMap& map)
 {
@@ -109,12 +103,52 @@ void sendErrorAndClose(QTcpSocket* socket, const QString& message)
 
 } // namespace
 
+QByteArray randomNonce()
+{
+    quint32 words[4];
+    QRandomGenerator::system()->fillRange(words);
+    return QByteArray(reinterpret_cast<const char*>(words), sizeof(words)).toHex();
+}
+
+Dial dial(QTcpSocket* socket, const QString& host, quint16 port, const QByteArray& code, const QByteArray& body,
+          QByteArray* session, const std::function<bool()>& stopped)
+{
+    const auto fail = [socket](Dial why) { socket->abort(); return why; };
+    socket->connectToHost(host, port);
+    if (!socket->waitForConnected(3000))
+        return fail(Dial::Unreachable);
+    const QByteArray nc = randomNonce();
+    sendLine(socket, QJsonObject{{"t", "hello"}, {"nc", QString::fromLatin1(nc)}});
+    QByteArray buffer, line;
+    bool overflow = false;
+    const QDeadlineTimer deadline(kHandshakeMs);
+    while (!takeLine(buffer, &line, &overflow, 4096)) {
+        if (overflow || stopped() || deadline.hasExpired()
+            || (socket->state() != QAbstractSocket::ConnectedState && socket->bytesAvailable() == 0))
+            return fail(Dial::Unreachable);
+        socket->waitForReadyRead(50);
+        buffer += socket->readAll();
+    }
+    const QJsonObject o = QJsonDocument::fromJson(line).object();
+    const QByteArray ns = o.value("ns").toString().toLatin1();
+    if (!isHexNonce(ns) || !constantTimeEquals(o.value("proof").toString().toLatin1(), hmacHex(code, "S|" + nc + "|" + ns)))
+        return fail(Dial::WrongCode);
+    if (body.isEmpty())
+        return fail(Dial::Ok);
+    *session = sessionKey(code, nc, ns);
+    sendLine(socket, QJsonObject{{"t", "request"},
+                                 {"proof", QString::fromLatin1(hmacHex(code, "C|" + ns + "|" + nc))},
+                                 {"body", QString::fromUtf8(body)},
+                                 {"mac", QString::fromLatin1(hmacHex(*session, "Q|" + body))}});
+    return Dial::Ok;
+}
+
 QString generatePairingCode()
 {
     static const char alphabet[] = "abcdefghjkmnpqrstuvwxyz23456789";
     constexpr int n = sizeof(alphabet) - 1;
     QString code;
-    for (int i = 0; i < 8; ++i)
+    for (int i = 0; i < 12; ++i)
         code += QLatin1Char(alphabet[QRandomGenerator::system()->bounded(n)]);
     return code;
 }
@@ -124,7 +158,7 @@ bool isValidPairingCode(const QString& code)
     return code.size() >= 8;
 }
 
-// The 8 char code is brute-forceable offline from one hello/proof pair; PBKDF2 makes every guess cost ~60000 hashes.
+// The code is brute-forceable offline from one hello/proof pair; PBKDF2 makes every guess cost ~60000 hashes.
 QByteArray deriveKey(const QString& code)
 {
     return QPasswordDigestor::deriveKeyPbkdf2(QCryptographicHash::Sha256, code.toUtf8(),
@@ -265,8 +299,9 @@ PeerLink::~PeerLink() { close(); }
 bool PeerLink::listen(quint16 port, const QString& pairingCode)
 {
     close();
+    pairingKey_.clear();
     if (!isValidPairingCode(pairingCode)) {
-        error_ = tr("페어링 코드는 8자 이상이어야 합니다");
+        error_ = tr("연결 코드는 8자 이상이어야 합니다");
         return false;
     }
     pairingKey_ = deriveKey(pairingCode);   // once here, never per hello
@@ -373,12 +408,28 @@ void PeerLink::onNewConnection()
                     && constantTimeEquals(o.value("mac").toString().toLatin1(), hmacHex(key, "Q|" + body));
                 if (!authed) {
                     failures_.fail(ip, QDateTime::currentMSecsSinceEpoch());
-                    sendErrorAndClose(sock, tr("페어링 코드 불일치"));
+                    sendErrorAndClose(sock, tr("두 PC의 연결 코드가 다릅니다"));
                     return;
                 }
                 st->stage = 2;
                 timer->stop();
                 release();
+                const QJsonObject asked = QJsonDocument::fromJson(body).object();
+                if (asked.value("op").toString() == QLatin1String("files") && fileHandler_) {
+                    // not inside this socket's own readyRead; the handler moves it to another thread
+                    const QByteArray id = asked.value("id").toString().toLatin1();
+                    QPointer<QTcpSocket> guard(sock);
+                    QTimer::singleShot(0, this, [this, guard, timer, key, id] {
+                        if (!guard)
+                            return;
+                        delete timer;
+                        QObject::disconnect(guard, nullptr, this, nullptr);
+                        QObject::disconnect(guard, &QTcpSocket::disconnected, guard, nullptr);
+                        guard->setParent(nullptr);
+                        fileHandler_(guard, key, id);
+                    });
+                    return;
+                }
                 SwapRequest request;
                 const Handler handler = handler_;
                 if (busy_) {
@@ -429,7 +480,7 @@ void PeerLink::requestSwap(const QString& host, quint16 port, const QString& pai
 {
     if (!isValidPairingCode(pairingCode)) {
         SwapReply r;
-        r.why = tr("페어링 코드는 8자 이상이어야 합니다");
+        r.why = tr("연결 코드는 8자 이상이어야 합니다");
         QTimer::singleShot(0, [done, r] { done(r); });   // never call back re-entrantly
         return;
     }
@@ -483,7 +534,7 @@ void PeerLink::requestSwap(const QString& host, quint16 port, const QString& pai
                 if (type != "challenge" || !isHexNonce(ns)
                     || !constantTimeEquals(o.value("proof").toString().toLatin1(),
                                            hmacHex(job->code, "S|" + job->nc + "|" + ns))) {
-                    finish(QObject::tr("페어링 코드 불일치"));
+                    finish(QObject::tr("두 PC의 연결 코드가 다릅니다"));
                     return;
                 }
                 job->ns = ns;

@@ -44,7 +44,11 @@ public:
     virtual std::string get(EFormat) const;
 
     bool synchronize();
+    bool empty() const;             // also while another program is between clearing and writing
+    bool hasRemoteFiles() const;    // files copied on the other PC: our marker, or the app's paste offer
+    bool hasLocalFiles() const;     // files copied on this Mac
 private:
+    bool hasFlavor(CFStringRef type) const;
     void clearConverters();
 
 private:

@@ -30,6 +30,32 @@ namespace inputleap {
 
 UINT                    MSWindowsClipboard::s_ownershipFormat = 0;
 
+namespace {
+
+UINT files_format()     // also in the app's FileClipWin.cpp
+{
+    static const UINT format = RegisterClipboardFormatW(L"InputLeafPlusFiles");
+    return format;
+}
+
+class MSWindowsClipboardFilesConverter : public IMSWindowsClipboardConverter {
+public:
+    IClipboard::EFormat getFormat() const override { return IClipboard::kFiles; }
+    UINT getWin32Format() const override { return files_format(); }
+    HANDLE fromIClipboard(const std::string& id) const override
+    {
+        HGLOBAL data = GlobalAlloc(GMEM_MOVEABLE | GMEM_ZEROINIT, id.size() + 1);
+        if (data != nullptr) {
+            memcpy(GlobalLock(data), id.data(), id.size());
+            GlobalUnlock(data);
+        }
+        return data;
+    }
+    std::string toIClipboard(HANDLE) const override { return {}; }  // MSWindowsScreen::getClipboard never reads it
+};
+
+} // namespace
+
 MSWindowsClipboard::MSWindowsClipboard(HWND window) :
     m_window(window),
     m_time(0),
@@ -40,6 +66,7 @@ MSWindowsClipboard::MSWindowsClipboard(HWND window) :
     m_converters.push_back(new MSWindowsClipboardUTF16Converter);
     m_converters.push_back(new MSWindowsClipboardBitmapConverter);
     m_converters.push_back(new MSWindowsClipboardHTMLConverter);
+    m_converters.push_back(new MSWindowsClipboardFilesConverter);
 }
 
 MSWindowsClipboard::~MSWindowsClipboard()
@@ -216,6 +243,19 @@ bool MSWindowsClipboard::is_owned_by_us()
         s_ownershipFormat = RegisterClipboardFormat(TEXT("InputLeapOwnership"));
     }
     return (IsClipboardFormatAvailable(getOwnershipFormat()) != 0);
+}
+
+bool MSWindowsClipboard::has_remote_files()
+{
+    return IsClipboardFormatAvailable(files_format()) != 0;
+}
+
+bool MSWindowsClipboard::has_local_files()
+{
+    // copies that also carry text or a picture keep working as text or a picture
+    static const UINT html = RegisterClipboardFormatW(L"HTML Format");
+    return IsClipboardFormatAvailable(CF_HDROP) && !has_remote_files() && !IsClipboardFormatAvailable(CF_UNICODETEXT) &&
+        !IsClipboardFormatAvailable(CF_DIB) && !IsClipboardFormatAvailable(html);
 }
 
 UINT

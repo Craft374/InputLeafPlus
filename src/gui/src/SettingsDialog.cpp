@@ -160,13 +160,6 @@ SettingsDialog::SettingsDialog(QWidget* parent, AppConfig& config) :
     connect(ui_->m_pButtonPeerNewCode, &QPushButton::clicked, this, [this]() {
         ui_->m_pLineEditPeerCode->setText(peerlink::generatePairingCode());
     });
-    connect(ui_->m_pButtonPeerCopy, &QPushButton::clicked, this, [this]() {
-        QGuiApplication::clipboard()->setText(ui_->m_pLineEditPeerCode->text().trimmed());
-        ui_->m_pButtonPeerCopy->setText(QStringLiteral("복사됨"));
-        QTimer::singleShot(1500, ui_->m_pButtonPeerCopy, [this]() {
-            ui_->m_pButtonPeerCopy->setText(QStringLiteral("복사"));
-        });
-    });
     connect(ui_->m_pButtonBrowseLog, &QPushButton::clicked, this, &SettingsDialog::browseLogClicked);
     connect(ui_->m_pComboLanguage, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &SettingsDialog::languageChanged);
 
@@ -196,7 +189,7 @@ void SettingsDialog::accept()
         showPage(ui_->m_pPagePeer);
         ui_->m_pLineEditPeerCode->setFocus();
         QMessageBox::warning(this, QStringLiteral("설정"),
-            QStringLiteral("페어링 코드가 없거나 너무 짧습니다(8자 이상).\n\n"
+            QStringLiteral("연결 코드가 없거나 너무 짧습니다(8자 이상).\n\n"
                            "한쪽 PC에서만 '코드 만들기'를 누르고, 나온 코드를 다른 PC에 그대로 입력해 주세요."));
         return;
     }

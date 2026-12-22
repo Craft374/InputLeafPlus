@@ -305,6 +305,7 @@ private:
     // last read of m_pasteboard: images are decoded once, not on every screen switch
     mutable Clipboard m_pasteboardCache;
     mutable long m_pasteboardCacheCount = -1;
+    bool m_pasteboardChanged = false;   // synchronize() reports a change only once
     std::uint32_t m_sequenceNumber;
 
     // screen saver stuff
