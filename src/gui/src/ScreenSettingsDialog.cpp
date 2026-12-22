@@ -21,6 +21,7 @@
 
 #include "KeyboardSettingsDialog.h"
 #include "Screen.h"
+#include "ScreenName.h"
 
 #include <QtCore>
 #include <QtGui>
@@ -113,6 +114,16 @@ void ScreenSettingsDialog::accept()
         QMessageBox::warning(
             this, tr("화면 이름 없음"),
             tr("화면 이름을 입력하거나 취소를 누르세요."));
+        return;
+    }
+
+    bool validNames = isValidScreenName(ui_->m_pLineEditName->text());
+    for (int i = 0; i < ui_->m_pListAliases->count(); i++) {
+        validNames = validNames && isValidScreenName(ui_->m_pListAliases->item(i)->text());
+    }
+    if (!validNames) {
+        QMessageBox::warning(this, tr("쓸 수 없는 이름"),
+            tr("이름과 별칭에는 영문, 숫자, -, _, .만 쓸 수 있습니다. -로 시작하거나 끝날 수 없습니다."));
         return;
     }
 

@@ -105,6 +105,7 @@ class MainWindow : public QMainWindow
         void showConfigureServer(const QString& message);
         void showConfigureServer() { showConfigureServer(""); }
         void autoAddScreen(const QString name);
+        void reportProblem(const QString& text);
         void updateZeroconfService();
         void serverDetected(const QString name);
         void peerDetected(const QString& ip) { m_PeerIpHint = ip; }
@@ -215,6 +216,7 @@ public slots:
         QString m_ActiveScreen;   // server: the screen the cursor is on (empty = this PC)
         TrayPopover* m_pPopover = nullptr;
         bool m_ClientLostServer = false;   // client: connection dropped, the core is retrying
+        QString m_Problem;   // why it can't start or let a PC in; the home page shows it until the next start
 
 private slots:
     void on_m_pCheckBoxAutoConfig_toggled(bool checked);

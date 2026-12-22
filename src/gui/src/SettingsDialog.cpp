@@ -18,6 +18,7 @@
  */
 
 #include "SettingsDialog.h"
+#include "ScreenName.h"
 #include "ui_SettingsDialog.h"
 
 #include "AppLocale.h"
@@ -176,6 +177,11 @@ SettingsDialog::SettingsDialog(QWidget* parent, AppConfig& config) :
 void SettingsDialog::accept()
 {
     // validate everything before writing anything to AppConfig
+    if (!isValidScreenName(ui_->m_pLineEditScreenName->text())) {
+        QMessageBox::warning(this, tr("설정"),
+            tr("화면 이름에는 영문, 숫자, -, _, .만 쓸 수 있습니다. -로 시작하거나 끝날 수 없습니다."));
+        return;
+    }
     const QString phonePin = ui_->m_pLineEditPhonePin->text().trimmed();
     const bool phonePinOk = phonePin.size() >= 4 && phonePin.size() <= 16;
     if (ui_->m_pCheckBoxPhoneEnabled->isChecked() && !phonePinOk) {

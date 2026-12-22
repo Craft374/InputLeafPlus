@@ -82,6 +82,7 @@ private:
     void setRole(bool server);
     void connectTo(const QString& host, QLabel* error);
     QStringList removedScreens() const;
+    void removeScreen(const QString& name);   // and never add it again by itself
     void setRemovedScreens(const QStringList& names);
 
     QWidget* buildPage(const QString& page);

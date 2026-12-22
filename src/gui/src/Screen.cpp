@@ -17,6 +17,7 @@
  */
 
 #include "Screen.h"
+#include "ScreenName.h"
 
 #include <QtCore>
 #include <QtGui>
@@ -159,7 +160,10 @@ QTextStream& Screen::writeAliasesSection(QTextStream& outStream) const
         outStream << "\t" << name() << ":\n";
 
         for (const QString& alias : aliases()) {
-            outStream << "\t\t" << alias << "\n";
+            // the core rejects the whole file over one bad alias (older builds saved them unchecked)
+            if (isValidScreenName(alias) && alias.compare(name(), Qt::CaseInsensitive) != 0) {
+                outStream << "\t\t" << alias << "\n";
+            }
         }
     }
 

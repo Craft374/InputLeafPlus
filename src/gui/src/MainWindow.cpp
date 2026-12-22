@@ -27,6 +27,7 @@
 #include "ui_MainWindow.h"
 
 #include "AboutDialog.h"
+#include "ScreenName.h"
 #include "ServerConfigDialog.h"
 #include "SettingsDialog.h"
 #include "ZeroconfService.h"
@@ -34,6 +35,7 @@
 #include "TabBridge.h"
 #include "QUtility.h"
 #include "common/DataDirectories.h"
+#include "common/common.h"
 #if defined(Q_OS_MAC)
 #include "platform/OSXInputSourceHotKey.h"
 #endif
@@ -491,6 +493,7 @@ MainWindow::~MainWindow()
     m_pTabBridge->stop();
     m_pPeerLink->close();
     delete m_pPopover;
+    m_pPopover = nullptr;   // stopping the core below still reports its state
 
     if (appConfig().processMode() == Desktop) {
         m_ExpectedRunningState = kStopped;
@@ -551,6 +554,18 @@ void MainWindow::setStatus(const QString &status)
     ui_->m_pStatusLabel->setText(status);
     if (m_pPopover) {
         m_pPopover->refresh();   // the home page shows it while not connected
+    }
+}
+
+void MainWindow::reportProblem(const QString& text)
+{
+    if (m_Problem == text) {
+        return;   // the other PC asks again every second
+    }
+    m_Problem = text;
+    appendLogError(text);
+    if (m_pPopover) {
+        m_pPopover->refresh();
     }
 }
 
@@ -874,6 +889,7 @@ void MainWindow::checkConnected(const QString& line)
     if (app_role() == AppRole::Server && clientMatch.hasMatch()) {
         if (clientMatch.captured(2) == QLatin1String("connected")) {
             m_ConnectedScreens.insert(clientMatch.captured(1));
+            m_Problem.clear();
         } else {
             m_ConnectedScreens.remove(clientMatch.captured(1));
         }
@@ -960,6 +976,7 @@ void MainWindow::start_cmd_app()
     m_ConnectedScreens.clear();
     m_ActiveScreen.clear();
     m_ClientLostServer = false;
+    m_Problem.clear();
     m_ExpectedRunningState = kStarted;
     if (m_pPopover) {
         m_pPopover->coreStarted();   // what its 되돌리기 goes back to
@@ -1327,6 +1344,14 @@ void MainWindow::cmd_app_finished(int exitCode, QProcess::ExitStatus)
         appendLogError(QString("process exited with error code: %1").arg(exitCode));
     }
 
+    if (exitCode == kExitConfig && m_ExpectedRunningState == kStarted) {
+        // the same file would be refused again every second
+        m_ExpectedRunningState = kStopped;
+        set_connection_state(AppConnectionState::DISCONNECTED);
+        reportProblem(tr("설정을 읽지 못해 연결을 켜지 못했습니다. PC 이름과 별칭이 영문과 숫자인지, 서로 겹치지 않는지 확인해 주세요. 자세한 이유는 기록에 있습니다."));
+        return;
+    }
+
     if (m_ExpectedRunningState == kStarted) {
         QTimer::singleShot(1000, this, [this]() {
             if (m_ExpectedRunningState == kStarted) {   // not switched off meanwhile
@@ -1635,6 +1660,7 @@ void MainWindow::on_m_pActionSettings_triggered()
     auto dialog = std::make_unique<SettingsDialog>(this, appConfig());
     connect(dialog.get(), &SettingsDialog::requestLanguageChange, this, &MainWindow::requestLanguageChange);
     if (dialog.get()->exec() == QDialog::Accepted) {
+        serverConfig().setServerName(appConfig().screenName());
         updatePhoneServer();
         updatePeerLink();
         if (tabSettings() != oldTabSettings) {
@@ -1960,8 +1986,14 @@ void MainWindow::autoAddScreen(const QString name)
 {
     if (m_SwapInProgress || app_role() != AppRole::Server || !ui_->m_pRadioInternalConfig->isChecked() ||
         m_ServerConfig.ignoreAutoConfigClient() ||
-        settings().value(QStringLiteral("removedScreens")).toStringList().contains(name) ||   // taken out by hand
-        !m_ServerConfig.ensureScreen(name)) {
+        settings().value(QStringLiteral("removedScreens")).toStringList().contains(name)) {   // taken out by hand
+        return;
+    }
+    if (!isValidScreenName(name)) {   // in the layout it would keep the server from starting
+        reportProblem(tr("'%1' PC의 이름은 쓸 수 없어 연결하지 못했습니다. 그 PC의 설정 → 일반에서 '이 기기 이름'을 영문과 숫자로 바꿔 주세요.").arg(name));
+        return;
+    }
+    if (!m_ServerConfig.ensureScreen(name)) {
         return;
     }
     appendLogInfo(tr("'%1' PC를 화면 배치에 추가했습니다.").arg(name));

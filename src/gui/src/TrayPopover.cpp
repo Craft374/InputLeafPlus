@@ -18,6 +18,7 @@
 #include "MainWindow.h"
 #include "PeerLink.h"
 #include "PhoneServer.h"
+#include "ScreenName.h"
 #include "ServerConfigDialog.h"
 #include "TabBridge.h"
 #include "ui_MainWindow.h"
@@ -215,7 +216,7 @@ QString lookSheet()
         "QWidget#window { background: %WINDOW%; }"
         "QWidget#stage { background: %DESK%; }"
         "QWidget#applyBar { background: %APPLYBAR%; border-top: 1px solid %CARDLINE%; }"
-        "QLabel[secondary=\"true\"] { color: %MUTED%; }"
+        "QLabel[secondary=\"true\"] { color: %MUTED%; placeholder-text-color: %MUTED%; }"
         "QLabel[error=\"true\"] { color: #ff3b30; }"
         "QLabel#code { font-family: Menlo, Consolas, monospace; font-size: 22px; font-weight: 600; letter-spacing: 3px; }"
         "QWidget#dim { background: rgba(0, 0, 0, %DIM%); }"
@@ -304,6 +305,7 @@ public:
     // flips back without the toggled() handlers when a change was refused
     void revert()
     {
+        m_Anim.stop();   // toggled() already started it towards the refused state
         QSignalBlocker block(this);
         setChecked(!isChecked());
         m_Pos = isChecked() ? 1.0 : 0.0;
@@ -1138,6 +1140,7 @@ void TrayPopover::undoPending()
         }
         m_Main.appConfig().loadSettings();
         m_Main.serverConfig().loadSettings();
+        m_Main.serverConfig().setServerName(m_Main.appConfig().screenName());
         m_Main.loadSettings();   // the config-file choice and server IP live in its widgets
         m_Main.ui_->m_pCheckBoxAutoConfig->setChecked(m_Main.appConfig().autoConfig());
         m_Main.updatePhoneServer();
@@ -1399,7 +1402,7 @@ void TrayPopover::buildStage(QVBoxLayout* stage)
     QColor color = look().wait;
     if (!running) {
         title = tr("꺼짐");
-        detail = tr("꺼져 있습니다. '시작'을 누르면 연결합니다.");
+        detail = m_Main.m_Problem.isEmpty() ? tr("꺼져 있습니다. '시작'을 누르면 연결합니다.") : m_Main.m_Problem;
         color = QColor(0x8e, 0x8e, 0x93);
     } else if (m_Main.m_SwapInProgress) {
         title = tr("키보드 넘기는 중");
@@ -1410,7 +1413,8 @@ void TrayPopover::buildStage(QVBoxLayout* stage)
     } else if (server) {
         title = state == AppConnectionState::CONNECTING ? tr("시작하는 중") : tr("기다리는 중");
         if (state != AppConnectionState::CONNECTING) {
-            detail = tr("다른 PC에서 InputLeafPlus를 켜고 '받는 PC'로 두면 자동으로 연결됩니다.");
+            detail = m_Main.m_Problem.isEmpty() ? tr("다른 PC에서 InputLeafPlus를 켜고 '받는 PC'로 두면 자동으로 연결됩니다.")
+                                                : m_Main.m_Problem;
         }
     } else {
         title = m_Main.m_ClientLostServer ? tr("연결 끊김") : tr("연결하는 중");
@@ -1970,18 +1974,32 @@ void TrayPopover::buildFixes(QVBoxLayout* page, const QString& screenName)
         })));
     }
     QFrame* alias = addCard(page);
-    addToCard(alias, makeRow(tr("별칭"), tr("쉼표로 여러 개. 이 기기를 다른 이름으로도 알아봅니다"),
-        makeField(screen()->aliases().join(QStringLiteral(", ")), 130, [this, screen](const QString& text) {
+    auto* aliasError = errorLabel();
+    auto* aliasRow = makeRow(tr("별칭"), tr("쉼표로 여러 개. 이 기기를 다른 이름으로도 알아봅니다"),
+        makeField(screen()->aliases().join(QStringLiteral(", ")), 130, [this, screen, aliasError](const QString& text) {
             Screen* s = screen();
             if (s == nullptr) return false;
-            s->aliases().clear();
-            for (const QString& a : text.split(QLatin1Char(','), Qt::SkipEmptyParts)) {
-                if (!a.trimmed().isEmpty()) s->addAlias(a.trimmed());
+            QStringList aliases;
+            for (const QString& part : text.split(QLatin1Char(','), Qt::SkipEmptyParts)) {
+                const QString a = part.trimmed();
+                if (a.isEmpty() || a.compare(s->name(), Qt::CaseInsensitive) == 0 || aliases.contains(a, Qt::CaseInsensitive)) {
+                    continue;
+                }
+                const QString problem = m_Main.serverConfig().nameProblem(a, s->name());
+                if (!problem.isEmpty()) {
+                    showError(aliasError, problem);
+                    return false;
+                }
+                aliases << a;
             }
+            showError(aliasError, QString());
+            s->aliases() = aliases;
             m_Main.serverConfig().saveSettings();
             markChanged(true);
             return true;
-        })));
+        }));
+    static_cast<QVBoxLayout*>(aliasRow->layout()->itemAt(0)->layout())->addWidget(aliasError);
+    addToCard(alias, aliasRow);
 }
 
 void TrayPopover::buildTab(QVBoxLayout* page)
@@ -2124,20 +2142,21 @@ void TrayPopover::buildLayout(QVBoxLayout* page)
                 if (text == name) {
                     return;
                 }
-                if (text.isEmpty()) {
-                    showError(error, tr("이름을 넣으세요."));
+                const QString problem = text.isEmpty() ? tr("이름을 넣으세요.") : m_Main.serverConfig().nameProblem(text, name);
+                if (!problem.isEmpty()) {
+                    showError(error, problem);
                     return;
-                }
-                for (const Screen& s : m_Main.serverConfig().screens()) {
-                    if (!s.isNull() && (s.name() == text || s.aliases().contains(text))) {
-                        showError(error, tr("'%1'은(는) 이미 있는 이름입니다.").arg(text));
-                        return;
-                    }
                 }
                 if (Screen* s = findScreen(name)) {
                     s->setName(text);
-                    if (!s->aliases().contains(name)) {
-                        s->addAlias(name);   // the PC still calls itself by the old name
+                    QStringList& aliases = s->aliases();   // going back to an old name drops that alias
+                    aliases.erase(std::remove_if(aliases.begin(), aliases.end(), [&text](const QString& a) {
+                        return a.compare(text, Qt::CaseInsensitive) == 0;
+                    }), aliases.end());
+                    // the PC still calls itself by the old name; the core ignores case
+                    if (isValidScreenName(name) && name.compare(text, Qt::CaseInsensitive) != 0 &&
+                        !aliases.contains(name, Qt::CaseInsensitive)) {
+                        s->addAlias(name);
                     }
                     m_Main.serverConfig().saveSettings();
                     markChanged(true);
@@ -2160,18 +2179,7 @@ void TrayPopover::buildLayout(QVBoxLayout* page)
                         tr("화면 배치에서 지우고, 이 PC가 다시 접속해도 자동으로 붙이지 않습니다.\n"
                            "다시 붙이려면 아래 '뺀 PC'에서 '다시 넣기'를 누르세요."),
                         tr("빼기"), [this, name]() {
-                    auto& screens = m_Main.serverConfig().screens();
-                    for (Screen& s : screens) {
-                        if (!s.isNull() && s.name() == name) {
-                            s = Screen();
-                        }
-                    }
-                    QStringList removed = removedScreens();
-                    if (!removed.contains(name)) {
-                        removed << name;
-                    }
-                    setRemovedScreens(removed);
-                    m_Main.serverConfig().saveSettings();
+                    removeScreen(name);
                     markChanged(true);
                     m_LayoutSelected.clear();
                     rebuildTop();
@@ -2603,20 +2611,26 @@ void TrayPopover::buildGeneral(QVBoxLayout* page)
     AppConfig& config = m_Main.appConfig();
     addSection(page, titleOf(QStringLiteral("this")));
     QFrame* nameCard = addCard(page);
-    addToCard(nameCard, makeRow(tr("이 기기 이름"), tr("다른 PC의 화면 배치에 이 이름으로 나옵니다"),
-        makeField(config.screenName(), 180, [this](const QString& name) {
-            if (name.isEmpty() || findScreen(name) != nullptr) {
+    auto* nameError = errorLabel();
+    auto* nameRow = makeRow(tr("이 기기 이름"), tr("다른 PC의 화면 배치에 이 이름으로 나옵니다"),
+        makeField(config.screenName(), 180, [this, nameError](const QString& name) {
+            const QString problem = m_Main.serverConfig().nameProblem(name, m_Main.appConfig().screenName());
+            showError(nameError, problem);
+            if (!problem.isEmpty()) {
                 return false;
             }
             if (Screen* own = findScreen(m_Main.appConfig().screenName())) {
                 own->setName(name);
                 m_Main.serverConfig().saveSettings();
             }
+            m_Main.serverConfig().setServerName(name);   // new PCs are placed next to this screen
             m_Main.appConfig().setScreenName(name);
             m_Main.appConfig().saveSettings();
             markChanged(false);
             return true;
-        })));
+        }));
+    static_cast<QVBoxLayout*>(nameRow->layout()->itemAt(0)->layout())->addWidget(nameError);
+    addToCard(nameCard, nameRow);
 #if defined(Q_OS_MAC)
     addToCard(nameCard, makeRow(tr("상단 키를 F1~F12로"), tr("이 맥이 키보드 쓰는 PC일 때"),
         makeSwitch(config.getMacMapFunctionKeys(), [this](bool on, ToggleSwitch*) {
@@ -2905,6 +2919,21 @@ void TrayPopover::closeEvent(QCloseEvent* event)
     QWidget::closeEvent(event);
 }
 
+void TrayPopover::removeScreen(const QString& name)
+{
+    QStringList removed = removedScreens();
+    removed << name;
+    for (Screen& s : m_Main.serverConfig().screens()) {
+        if (!s.isNull() && s.name() == name) {
+            removed << s.aliases();   // a renamed PC still calls itself by the old name
+            s = Screen();
+        }
+    }
+    removed.removeDuplicates();
+    setRemovedScreens(removed);
+    m_Main.serverConfig().saveSettings();
+}
+
 void TrayPopover::askPlacement(const QString& screenName)
 {
     showWindow();
@@ -2973,6 +3002,15 @@ void TrayPopover::askPlacement(const QString& screenName)
 
     auto* buttons = new QHBoxLayout;
     buttons->addWidget(secondary(tr("나중에 화면 배치에서 끌어서 바꿀 수도 있습니다.")), 1);
+    auto* refuse = new QPushButton(tr("내 PC 아님"));   // anyone on the same Wi-Fi can ask to join
+    connect(refuse, &QPushButton::clicked, this, [this, screenName]() {
+        removeScreen(screenName);
+        showSheet(nullptr);
+        m_RestartTimer->start();
+        rebuildTop();
+        showTop();
+    });
+    buttons->addWidget(refuse);
     auto* done = new QPushButton(tr("완료"));
     done->setDefault(true);
     connect(done, &QPushButton::clicked, this, [this]() {

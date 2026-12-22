@@ -17,6 +17,7 @@
  */
 
 #include "ServerConfig.h"
+#include "ScreenName.h"
 #include "Hotkey.h"
 #include "MainWindow.h"
 
@@ -320,7 +321,7 @@ int ServerConfig::numScreens() const
 bool ServerConfig::ensureScreen(const QString& name)
 {
     int serverIndex = -1;
-    if (hasScreen(name) ||
+    if (!nameProblem(name).isEmpty() ||
         (!findScreenName(m_ServerName, serverIndex) && !fixNoServer(m_ServerName, serverIndex))) {
         return false;
     }
@@ -438,6 +439,23 @@ bool ServerConfig::hasScreen(const QString& name) const
             return true;
     }
     return false;
+}
+
+QString ServerConfig::nameProblem(const QString& name, const QString& except) const
+{
+    if (!isValidScreenName(name)) {
+        return QObject::tr("이름에는 영문, 숫자, -, _, .만 쓸 수 있습니다. -로 시작하거나 끝날 수 없습니다.");
+    }
+    for (const Screen& s : screens()) {
+        if (s.isNull() || s.name() == except) {
+            continue;
+        }
+        // the core ignores case
+        if (s.name().compare(name, Qt::CaseInsensitive) == 0 || s.aliases().contains(name, Qt::CaseInsensitive)) {
+            return QObject::tr("'%1'은(는) 이미 있는 이름입니다.").arg(name);
+        }
+    }
+    return {};
 }
 
 void ServerConfig::swapModifiers(const QString& a, const QString& b)

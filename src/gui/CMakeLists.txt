@@ -278,6 +278,7 @@ if(INPUTLEAP_BUILD_TESTS)
         test/PeerLinkTests.cpp
         test/PhoneKeysTests.cpp
         test/PhoneProtocolTests.cpp
+        test/ScreenNameTests.cpp
         test/TabBridgeCoreTests.cpp
         test/main.cpp
     )
