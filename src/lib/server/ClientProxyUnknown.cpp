@@ -161,8 +161,8 @@ void ClientProxyUnknown::handle_data()
             throw XBadClient();
         }
 
-        // disallow invalid version numbers
-        if (major <= 0 || minor < 0) {
+        // refuse here, while the stream is still ours to answer on: it moves into the proxy below
+        if (major != 1 || minor != 6) {
             throw XIncompatibleClient(major, minor);
         }
 
@@ -179,21 +179,7 @@ void ClientProxyUnknown::handle_data()
                 conn = std::make_unique<ClientConnectionLoggingWrapper>(name, std::move(conn));
             }
 
-            // create client proxy for highest version supported by the client
-            if (major == 1) {
-                switch (minor) {
-                case 6:
-                    m_proxy = new ClientProxy1_6(name, std::move(conn), m_server, m_events);
-                    break;
-                default:
-                    break;
-                }
-            }
-        }
-
-        // hangup (with error) if version isn't supported
-        if (m_proxy == nullptr) {
-            throw XIncompatibleClient(major, minor);
+            m_proxy = new ClientProxy1_6(name, std::move(conn), m_server, m_events);
         }
 
         LOG_DEBUG1("created proxy for client \"%s\" version %d.%d", name.c_str(), major, minor);

@@ -117,17 +117,12 @@ std::unique_ptr<IDataSocket> TCPListenSocket::accept()
         setListeningJob();
         return socket;
     }
-    catch (XArchNetwork&) {
-        if (socket) {
-            setListeningJob();
-        }
+    catch (std::exception& e) {
+        // e.g. the other side already hung up. Keep listening whatever it was: an exception that
+        // leaves here ends the server, and without the job nobody can connect until a restart.
+        LOG_WARN("could not accept a connection: %s", e.what());
+        setListeningJob();
         return nullptr;
-    }
-    catch (std::exception &ex) {
-        if (socket) {
-            setListeningJob();
-        }
-        throw ex;
     }
 }
 
