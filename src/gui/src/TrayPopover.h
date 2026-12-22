@@ -28,10 +28,11 @@ class QTimer;
 class QVBoxLayout;
 class Screen;
 
-// The app's window, like the old one-window app: the status with start/stop on top, then this PC's
-// role and address (always visible), then tabs for the rest. Pages are rebuilt from
-// MainWindow/AppConfig/ServerConfig whenever they are shown. Settings that need a reconnect are
-// collected in a bar at the bottom and applied (or undone) together.
+// The app's window. Home: a picture of which PCs are joined, start/stop, this PC's role and address
+// and the switches used often. Everything set up once (layout, hotkeys, ...) is behind 설정, which
+// takes home's place and has its own tabs. Pages are rebuilt from MainWindow/AppConfig/ServerConfig
+// whenever they are shown. Settings that need a reconnect are collected in a bar at the bottom and
+// applied (or undone) together.
 class TrayPopover : public QWidget
 {
     Q_OBJECT
@@ -40,9 +41,9 @@ public:
     explicit TrayPopover(MainWindow& mainWindow);
 
     void toggle();       // tray click
-    void showWindow();   // opens on the first tab unless it is already open
-    // connection or mouse position changed: refreshes the status and connection block only, so a
-    // field being edited in a tab keeps its text
+    void showWindow();   // opens on home unless it is already open
+    // connection or mouse position changed: refreshes home only, so a field being edited in the
+    // settings keeps its text
     void refresh();
     // a PC the layout didn't know was just put next to this one: ask where it really sits
     void askPlacement(const QString& screenName);
@@ -58,11 +59,13 @@ protected:
 private:
     void select(const QString& section);   // a tab: replaces the page
     void push(const QString& page);        // a sub page (e.g. fixes), slides in with a back button
-    void pop();
+    void pop();                            // back: to the tab, from a tab to home
+    void openSettings(bool open);
     void showTop(int direction = 0);   // 1 = pushed, -1 = popped: slides; 0 = in place
     void slide(const QPixmap& from, const QPixmap& to, int direction);
     static void fadeIn(QWidget* widget, int ms);
-    void rebuildTop();   // status, connection block, tabs
+    void applyLook();    // colours for light or dark
+    void rebuildTop();   // home and the settings tabs
     QStringList sections() const;
     QString peerAddress() const;   // the keyboard PC a client uses; empty while auto-find is still looking
     void showSheet(QWidget* card);   // a card over a dimmed window; nullptr closes it
@@ -82,8 +85,9 @@ private:
     void setRemovedScreens(const QStringList& names);
 
     QWidget* buildPage(const QString& page);
-    void buildStatus(QHBoxLayout* bar);
-    void buildConnection(QVBoxLayout* box);
+    void buildStage(QVBoxLayout* stage);
+    void buildControls(QVBoxLayout* box);
+    void buildFooter(QHBoxLayout* bar);
     void buildPeer(QVBoxLayout* page, const QString& screenName);
     void buildFixes(QVBoxLayout* page, const QString& screenName);
     void buildTab(QVBoxLayout* page);
@@ -105,10 +109,13 @@ private:
     bool serverOnlyNotice(QVBoxLayout* page);
 
     MainWindow& m_Main;
-    QWidget* m_Status = nullptr;   // rebuilt by rebuildTop()
-    QWidget* m_Connection = nullptr;
-    QWidget* m_Tabs = nullptr;
-    QWidget* m_Header = nullptr;   // back + title, only on a sub page
+    QWidget* m_Home = nullptr;
+    QWidget* m_Stage = nullptr;   // these three are rebuilt by rebuildTop()
+    QWidget* m_Controls = nullptr;
+    QWidget* m_Footer = nullptr;
+    QWidget* m_Settings = nullptr;
+    QWidget* m_Header = nullptr;   // back + title
+    QWidget* m_Tabs = nullptr;     // hidden on a sub page
     QPushButton* m_Back = nullptr;
     QLabel* m_Title = nullptr;
     QScrollArea* m_Scroll = nullptr;
