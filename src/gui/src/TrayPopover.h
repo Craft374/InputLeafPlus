@@ -102,6 +102,7 @@ private:
     void buildPhone(QVBoxLayout* page);
     void buildPairing(QVBoxLayout* page);
     void useCode(const QString& code);
+    void checkPeer(QLabel* status, bool first);
     void buildLog(QVBoxLayout* page);
     void buildGeneral(QVBoxLayout* page);
     void buildAdvanced(QVBoxLayout* page);

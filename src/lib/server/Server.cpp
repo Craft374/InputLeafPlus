@@ -481,8 +481,16 @@ void Server::switchScreen(BaseClientProxy* dst, std::int32_t x, std::int32_t y, 
 		if (m_enableClipboard) {
 			// send the clipboard data to new active screen
 			for (ClipboardID id = 0; id < kClipboardEnd; ++id) {
-				// the selection is never filled in; an empty one wipes the clipboard sent just before it
-				if (id == kClipboardSelection && m_clipboards[id].m_clipboardData.size() <= 4) {   // just the format count
+				// an empty one would wipe what that PC has (the selection is always empty)
+				if (m_clipboards[id].m_clipboardData.size() <= 4) {   // just the format count
+					continue;
+				}
+				// after a reconnect: the mark for its own copied files would replace the files themselves
+				const Clipboard& clipboard = m_clipboards[id].m_clipboard;
+				clipboard.open(0);
+				const bool files = clipboard.has(IClipboard::kFiles);
+				clipboard.close();
+				if (files && m_clipboards[id].m_clipboardOwner == getName(m_active)) {
 					continue;
 				}
 				// Hackity hackity hack

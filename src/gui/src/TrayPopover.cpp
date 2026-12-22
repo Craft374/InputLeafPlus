@@ -2473,6 +2473,34 @@ void TrayPopover::useCode(const QString& code)
     QTimer::singleShot(0, this, [this]() { showTop(); });
 }
 
+#if defined(Q_OS_MAC) || defined(Q_OS_WIN)
+// Again every 5 s until it works: the code goes into the other PC after this page showed it.
+void TrayPopover::checkPeer(QLabel* status, bool first)
+{
+    const auto again = [this, label = QPointer<QLabel>(status)]() {
+        QTimer::singleShot(5000, label, [this, label]() { checkPeer(label, false); });
+    };
+    if (!first && !isVisible()) {
+        again();
+        return;
+    }
+    m_Main.m_pFileClip->testPeer([label = QPointer<QLabel>(status), first, again](peerlink::Dial result) {
+        if (!label) {
+            return;   // the page is gone
+        }
+        if (result == peerlink::Dial::Ok) {
+            label->setText(tr("두 PC가 연결됐습니다."));
+            return;
+        }
+        if (first) {   // later it would replace what the code field said
+            label->setText(result == peerlink::Dial::WrongCode ? tr("두 PC의 코드가 다릅니다.")
+                : tr("다른 PC에 연결하지 못했습니다. 다른 PC에서도 앱을 켜고 같은 코드를 넣어 주세요."));
+        }
+        again();
+    });
+}
+#endif
+
 void TrayPopover::buildPairing(QVBoxLayout* page)
 {
     AppConfig& config = m_Main.appConfig();
@@ -2518,14 +2546,16 @@ void TrayPopover::buildPairing(QVBoxLayout* page)
         ? tr("다른 PC에서 만든 코드를 아래 칸에 입력하세요.")
         : tr("여기서 '새로 만들기'를 누르고, 키보드가 있는 PC에 이 코드를 입력하세요.")));
     QFrame* input = addCard(page);
-    addToCard(input, makeRow(tr("코드 입력"), tr("띄어쓰기는 상관없습니다"), makeField(QString(), 160, [this](const QString& text) {
+    addToCard(input, makeRow(tr("코드 입력"), tr("띄어쓰기는 상관없습니다"), makeField(QString(), 160, [this, status](const QString& text) {
         QString typed = text;
         typed.remove(QLatin1Char(' '));
         // made codes are lowercase; one typed by hand on an older version may not be
         if (typed != m_Main.appConfig().peerPairingCode() && typed.size() == 12) {
             typed = typed.toLower();
         }
-        if (!peerlink::isValidPairingCode(typed)) {
+        static const QRegularExpression ascii(QStringLiteral("^[!-~]{8,}$"));   // not typed with 한글 on
+        if (!ascii.match(typed).hasMatch()) {
+            status->setText(tr("코드는 영문과 숫자 8자 이상입니다. 한/영 키를 확인하고 다시 입력하세요."));
             return false;
         }
         useCode(typed);
@@ -2534,13 +2564,7 @@ void TrayPopover::buildPairing(QVBoxLayout* page)
 #if defined(Q_OS_MAC) || defined(Q_OS_WIN)
     if (valid && config.peerLinkEnabled()) {
         status->setText(tr("확인하는 중입니다."));
-        m_Main.m_pFileClip->testPeer([label = QPointer<QLabel>(status)](peerlink::Dial result) {
-            if (label) {   // the page may be gone by now
-                label->setText(result == peerlink::Dial::Ok ? tr("두 PC가 연결됐습니다.")
-                    : result == peerlink::Dial::WrongCode   ? tr("두 PC의 코드가 다릅니다.")
-                    : tr("다른 PC에 연결하지 못했습니다. 다른 PC에서도 앱을 켜고 같은 코드를 넣어 주세요."));
-            }
-        });
+        checkPeer(status, true);
     }
 #endif
 }

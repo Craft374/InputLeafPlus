@@ -20,6 +20,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSet>
+#include <QThread>
 #include <filesystem>
 #include <QtEndian>
 #ifdef Q_OS_WIN
@@ -192,6 +193,7 @@ Channel::Channel(QTcpSocket* socket, const QByteArray& sessionKey, bool source, 
 
 bool Channel::send(char type, const QByteArray& body)
 {
+    if (stopped_()) return false;               // below only a stalled connection asks: a fast one would hold up quitting
     QByteArray sealed = type + body;
     chacha20(sendKey_, sent_, 0, sealed.data(), sealed.size());
     char size[4];
@@ -276,7 +278,19 @@ bool Remote::open(QString* why)
     for (int i = 0; i < peer_.hosts.size() && !stopped_(); ++i) {
         std::unique_ptr<QTcpSocket, Later> socket(new QTcpSocket);
         QByteArray session;
-        const peerlink::Dial result = peerlink::dial(socket.get(), peer_.hosts[i], peer_.port, peer_.key, ask, &session, stopped_);
+        peerlink::Dial result = peerlink::Dial::Unreachable;
+        const auto connect = [&] { result = peerlink::dial(socket.get(), peer_.hosts[i], peer_.port, peer_.key, ask, &session, stopped_); };
+#ifdef Q_OS_WIN
+        // this thread owns the clipboard: whoever empties it meanwhile waits for us to take messages (see receive())
+        QThread* const here = QThread::currentThread();
+        const std::unique_ptr<QThread> helper(QThread::create([&] { connect(); socket->moveToThread(here); }));
+        socket->moveToThread(helper.get());
+        helper->start();
+        MSG message;
+        while (!helper->wait(50)) PeekMessageW(&message, nullptr, 0, 0, PM_NOREMOVE);
+#else
+        connect();
+#endif
         if (result == peerlink::Dial::WrongCode) *why = QObject::tr("두 PC의 연결 코드가 다릅니다.");
         if (result != peerlink::Dial::Ok) continue;
         peer_.hosts.move(i, 0);
@@ -307,10 +321,11 @@ bool Remote::piece(int index, qint64 offset, QByteArray* piece, QString* why)
     char where[12];
     qToBigEndian(quint32(index), where);
     qToBigEndian(offset, where + 4);
-    for (int attempt = 0; attempt < 2 && !stopped_(); ++attempt) {      // the source hangs up when idle; Wi-Fi drops
+    // the source hangs up when idle; Wi-Fi drops. The second time it did answer, so it may be fetching the file from iCloud: wait
+    for (int attempt = 0; attempt < 2 && !stopped_(); ++attempt) {
         if (!channel_ && !open(why)) return false;
         char type;
-        if (channel_->send('G', QByteArray(where, 12)) && channel_->receive(&type, piece, kStallMs)) {
+        if (channel_->send('G', QByteArray(where, 12)) && channel_->receive(&type, piece, attempt ? kListMs : kStallMs)) {
             if (type == 'D' && piece->size() == qMin<qint64>(kChunk, list_.entries[index].size - offset)) return true;
             *why = type == 'E' ? QString::fromUtf8(*piece).left(300) : QObject::tr("받은 내용이 올바르지 않습니다.");
             return false;

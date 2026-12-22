@@ -126,12 +126,17 @@ void FileClip::testPeer(const std::function<void(peerlink::Dial)>& done)
         peerlink::Dial best = peerlink::Dial::Unreachable;
         QString host;
         for (const QString& h : peer.hosts) {
+            if (quitting_) break;
             QTcpSocket socket;
             const auto result = peerlink::dial(&socket, h, peer.port, peer.key, {}, nullptr, [this] { return bool(quitting_); });
             if (result != peerlink::Dial::Unreachable) best = result;
             if (result == peerlink::Dial::Ok) { host = h; break; }
         }
-        QMetaObject::invokeMethod(this, [this, done, best, host] { if (!host.isEmpty()) emit reached(host); done(best); });
+        QMetaObject::invokeMethod(this, [this, done, best, host] {
+            if (!host.isEmpty()) emit reached(host);
+            done(best);
+            if (best == peerlink::Dial::Ok) filesCopiedOnOtherPc();     // copied before the code was there
+        });
     });
 }
 

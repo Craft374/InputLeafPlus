@@ -1174,9 +1174,10 @@ void
 OSXScreen::checkClipboards()
 {
 	LOG_DEBUG2("checking clipboard");
-	m_pasteboardChanged = m_pasteboard.synchronize() || m_pasteboardChanged;
-	// still empty: another program is between clearing and writing, look again next time
-	if (m_pasteboardChanged && !m_pasteboard.empty()) {
+	const bool changed = m_pasteboard.synchronize();
+	m_pasteboardChanged = changed || m_pasteboardChanged;
+	// just emptied: another program may be between clearing and writing. Still empty next time: it was meant
+	if (m_pasteboardChanged && (!changed || !m_pasteboard.empty())) {
 		m_pasteboardChanged = false;
 		if (!m_pasteboard.hasRemoteFiles()) {
 			LOG_DEBUG("clipboard changed");
