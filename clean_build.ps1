@@ -142,6 +142,9 @@ $inputLeapService = if ($buildExists) { Get-Service -Name InputLeap -ErrorAction
 $restartInputLeapService = $null -ne $inputLeapService -and $inputLeapService.Status -eq 'Running'
 $inputLeapServiceStopped = $false
 $buildDirectoryEntered = $false
+$installPath = Join-Path $PSScriptRoot 'build\input-leap-install'
+$oldInstallPath = Join-Path $PSScriptRoot 'build-old'
+$buildSucceeded = $false
 try {
     if ($restartInputLeapService) {
         Write-Output 'Stopping the InputLeap service while replacing build files...'
@@ -160,6 +163,11 @@ try {
             $running | Stop-Process -Force -ErrorAction SilentlyContinue
             $running | Wait-Process -Timeout 15 -ErrorAction SilentlyContinue
         }
+        # the program in use comes back if this build fails
+        if (Test-Path -LiteralPath $installPath) {
+            if (Test-Path -LiteralPath $oldInstallPath) { Remove-Item -LiteralPath $oldInstallPath -Recurse -Force }
+            Move-Item -LiteralPath $installPath -Destination $oldInstallPath
+        }
         Remove-Item -LiteralPath build -Recurse
     }
     New-Item -Force -ItemType Directory -Path .\build | Out-Null
@@ -177,6 +185,7 @@ try {
 
     & $cmake_path --build . --parallel --config $build_type --target install
     if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
+    $buildSucceeded = $true
 
     $isccCommand = Get-Command ISCC -ErrorAction SilentlyContinue
     $isccPath = if ($null -ne $isccCommand) { $isccCommand.Source } else { $null }
@@ -195,6 +204,16 @@ try {
 } finally {
     if ($buildDirectoryEntered) {
         popd
+    }
+    if (Test-Path -LiteralPath $oldInstallPath) {
+        if (-not $buildSucceeded) {
+            Write-Output 'Putting the previous build back...'
+            if (Test-Path -LiteralPath $installPath) { Remove-Item -LiteralPath $installPath -Recurse -Force }
+            New-Item -Force -ItemType Directory -Path (Split-Path $installPath) | Out-Null
+            Move-Item -LiteralPath $oldInstallPath -Destination $installPath
+        } else {
+            Remove-Item -LiteralPath $oldInstallPath -Recurse -Force
+        }
     }
     if ($inputLeapServiceStopped) {
         Write-Output 'Restarting the InputLeap service...'

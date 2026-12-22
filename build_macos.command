@@ -19,6 +19,11 @@ pause_on_exit() {
 }
 trap pause_on_exit EXIT
 
+if pgrep -f "$PWD/build/bundle/InputLeafPlus.app/Contents/MacOS/" >/dev/null; then
+    echo "InputLeafPlus가 켜져 있습니다. 앱을 완전히 종료한 뒤 다시 실행해 주세요."
+    exit 1
+fi
+
 if ! xcode-select -p >/dev/null 2>&1; then
     echo "Xcode Command Line Tools are required. Run: xcode-select --install"
     exit 1

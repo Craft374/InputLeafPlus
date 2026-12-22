@@ -48,8 +48,9 @@ case "$B_BUILD_DIR" in
         ;;
 esac
 
-rm -rf -- "$B_BUILD_DIR"
 mkdir -p -- "$B_BUILD_DIR"
+# keep the finished app: it is replaced only once the new one is built and signed
+find "$B_BUILD_DIR" -mindepth 1 -maxdepth 1 ! -name bundle -exec rm -rf -- {} +
 cd -- "$B_BUILD_DIR"
 echo "Starting InputLeafPlus $B_BUILD_TYPE build in '${B_BUILD_DIR}'..."
 "$B_CMAKE" $B_CMAKE_FLAGS ..

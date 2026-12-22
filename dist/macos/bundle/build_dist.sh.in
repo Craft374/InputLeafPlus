@@ -85,6 +85,8 @@ if [ "$B_BUILDTYPE" = "Release" ]; then
     info "Building Release disk image (dmg)"
     hdiutil create -fs HFS+ -format UDZO -volname "InputLeafPlus" \
         -srcfolder "$B_APP" -ov "$B_DMG" || exit 1
+    # the folder is kept between builds, and the name has the version in it
+    find . -maxdepth 1 -name 'InputLeafPlus-*.dmg' ! -name "$B_DMG" -delete
     success "Created $B_DMG"
 else
     success "Bundle created successfully"
