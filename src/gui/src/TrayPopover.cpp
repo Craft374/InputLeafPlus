@@ -212,6 +212,7 @@ QString lookSheet()
         "QLineEdit:focus { border-color: %ACCENT%; }"
         "QLineEdit:disabled { color: %FAINT%; }"
         "QPlainTextEdit { background: %CONTROL%; border: 1px solid %LINE%; border-radius: %CARDR%px; padding: 4px; }"
+        "QWidget#window { background: %WINDOW%; }"
         "QWidget#stage { background: %DESK%; }"
         "QWidget#applyBar { background: %APPLYBAR%; border-top: 1px solid %CARDLINE%; }"
         "QLabel[secondary=\"true\"] { color: %MUTED%; }"
@@ -947,6 +948,8 @@ TrayPopover::TrayPopover(MainWindow& mainWindow) :
         f.setFamilies({QStringLiteral("Segoe UI Variable Text"), QStringLiteral("Segoe UI"), QStringLiteral("Malgun Gothic")});
         setFont(f);
     }
+    setObjectName(QStringLiteral("window"));
+    setAttribute(Qt::WA_StyledBackground);   // the sheet paints it: a palette set here keeps the old colour after a light/dark switch
     applyLook();
 
     auto* layout = new QVBoxLayout(this);
@@ -1057,9 +1060,6 @@ TrayPopover::TrayPopover(MainWindow& mainWindow) :
 void TrayPopover::applyLook()
 {
     m_Dark = isDark();
-    QPalette own = QGuiApplication::palette();
-    own.setColor(QPalette::Window, look().window);
-    setPalette(own);
     setStyleSheet(lookSheet());
 }
 
