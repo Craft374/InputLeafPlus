@@ -19,6 +19,7 @@
 #include "inputleap/App.h"
 #include "Screen.h"
 
+#include "base/IEventQueueBuffer.h"
 #include "base/Log.h"
 #include "common/Version.h"
 #include "inputleap/protocol_types.h"
@@ -232,6 +233,9 @@ void App::run_events_loop()
 
 #if defined(MAC_OS_X_VERSION_10_7)
 
+    // This thread's Carbon queue dies with it, while the main thread still reports mouse moves and
+    // then runs loop() once more to say goodbye to the clients: give it a queue that outlives us.
+    m_events->set_buffer(nullptr);
     stopCocoaLoop();
 
 #endif

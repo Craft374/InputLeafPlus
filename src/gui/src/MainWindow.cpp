@@ -1276,8 +1276,7 @@ void MainWindow::stop_cmd_app()
     appendLogDebug("stopping process");
 
     m_ExpectedRunningState = kStopped;
-    // the server never says goodbye to its clients, so leave first or it waits for the tablet
-    // until it is killed
+    // the server waits for its clients to leave, so take the tablet away first
     m_pTabBridge->stop();
 
     if (appConfig().processMode() == Service)

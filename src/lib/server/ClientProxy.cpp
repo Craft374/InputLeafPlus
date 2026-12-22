@@ -33,6 +33,7 @@ ClientProxy::~ClientProxy() = default;
 void
 ClientProxy::close(const char* msg)
 {
+    get_conn().send_close_1_6(msg);
     // force the close to be sent before we return
     get_conn().flush();
 }

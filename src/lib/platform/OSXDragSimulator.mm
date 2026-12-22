@@ -60,7 +60,13 @@ runCocoaApp()
 void
 stopCocoaLoop()
 {
-	[NSApp stop: g_dragWindow];
+	// stop: only takes effect after the next NSEvent, so without one the main thread stayed in
+	// [NSApp run] until the app killed the process
+	dispatch_async(dispatch_get_main_queue(), ^{
+		[NSApp stop:nil];
+		[NSApp postEvent:[NSEvent otherEventWithType:NSEventTypeApplicationDefined location:NSZeroPoint
+			modifierFlags:0 timestamp:0 windowNumber:0 context:nil subtype:0 data1:0 data2:0] atStart:YES];
+	});
 }
 
 void

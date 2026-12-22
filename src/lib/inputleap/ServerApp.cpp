@@ -320,7 +320,7 @@ ServerApp::closeServer(Server* server)
     server->disconnect();
 
     // wait for clients to disconnect for up to timeout seconds
-    double timeout = 3.0;
+    double timeout = 1.0;   // the app kills this process after 2 seconds
     EventQueueTimer* timer = m_events->newOneShotTimer(timeout, nullptr);
     m_events->add_handler(EventType::TIMER, timer,
                           [this](const auto& e){ handle_clients_disconnected(e); });
