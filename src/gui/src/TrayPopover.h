@@ -109,6 +109,7 @@ private:
     bool serverOnlyNotice(QVBoxLayout* page);
 
     MainWindow& m_Main;
+    bool m_Dark = false;   // what applyLook() last used
     QWidget* m_Home = nullptr;
     QWidget* m_Stage = nullptr;   // these three are rebuilt by rebuildTop()
     QWidget* m_Controls = nullptr;

@@ -164,6 +164,10 @@ int main(int argc, char* argv[])
         }
     }
 
+#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+    app.styleHints()->setColorScheme(static_cast<Qt::ColorScheme>(settings.value("colorScheme").toInt()));
+#endif
+
 	AppConfig appConfig (&settings);
 
 	if (appConfig.getAutoHide() && !trayAvailable)

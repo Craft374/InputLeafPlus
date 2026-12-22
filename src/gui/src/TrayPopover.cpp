@@ -48,6 +48,7 @@
 #include <QScrollArea>
 #include <QSet>
 #include <QSettings>
+#include <QStyleHints>
 #include <QSystemTrayIcon>
 #include <QTabWidget>
 #include <QTimer>
@@ -1021,7 +1022,7 @@ TrayPopover::TrayPopover(MainWindow& mainWindow) :
     m_Scroll->setWidgetResizable(true);
     m_Scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_Scroll->viewport()->setAutoFillBackground(false);
-    m_Scroll->setMinimumHeight(320);
+    m_Scroll->setMinimumHeight(200);   // less than home needs, so opening the settings never grows the window
     settings->addWidget(m_Scroll, 1);
 
     m_ApplyBar = new QWidget;
@@ -1055,6 +1056,7 @@ TrayPopover::TrayPopover(MainWindow& mainWindow) :
 
 void TrayPopover::applyLook()
 {
+    m_Dark = isDark();
     QPalette own = QGuiApplication::palette();
     own.setColor(QPalette::Window, look().window);
     setPalette(own);
@@ -1228,8 +1230,9 @@ void TrayPopover::refresh()
 // the settings take the home page's place, on the tab they were left on
 void TrayPopover::openSettings(bool open)
 {
-    m_Home->setVisible(!open);
-    m_Settings->setVisible(open);
+    // hide first: with both shown for a moment the window grows to fit the two and stays that size
+    (open ? m_Home : m_Settings)->hide();
+    (open ? m_Settings : m_Home)->show();
 }
 
 void TrayPopover::select(const QString& section)
@@ -2633,6 +2636,17 @@ void TrayPopover::buildGeneral(QVBoxLayout* page)
         m_Main.appConfig().setAutoHide(on);
         m_Main.appConfig().saveSettings();
     })));
+#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+    const QString schemeKey = QStringLiteral("colorScheme");   // Qt::ColorScheme; main() applies it at start
+    addToCard(card, makeRow(tr("화면 밝기"), QString(),
+        makeSegmented({tr("시스템대로"), tr("밝게"), tr("어둡게")}, m_Main.settings().value(schemeKey).toInt(), [this, schemeKey](int scheme) {
+            m_Main.settings().setValue(schemeKey, scheme);
+            if (!m_Applied.isEmpty()) {
+                m_Applied.insert(schemeKey, scheme);   // 되돌리기 is for connection settings, not this
+            }
+            QGuiApplication::styleHints()->setColorScheme(static_cast<Qt::ColorScheme>(scheme));
+        })));
+#endif
 #if defined(Q_OS_WIN)
     auto* elevate = new QComboBox;
     elevate->addItems({tr("필요할 때"), tr("항상"), tr("사용 안 함")});
@@ -2768,7 +2782,8 @@ bool TrayPopover::event(QEvent* event)
     if ((event->type() == QEvent::Show || event->type() == QEvent::Hide) && !event->spontaneous()) {
         m_Main.showInDock(event->type() == QEvent::Show);
     }
-    if (event->type() == QEvent::ApplicationPaletteChange) {   // light/dark switched while open
+    // light/dark switched while open; Qt sends this many times per switch, one rebuild is enough
+    if (event->type() == QEvent::ApplicationPaletteChange && m_Dark != isDark()) {
         applyLook();
         m_Back->setIcon(lineIcon(Ic::Back, look().text, 18, devicePixelRatioF()));
         rebuildTop();   // icons and the state dot carry their colour
